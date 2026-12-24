@@ -85,7 +85,9 @@ try {
       assert.doesNotMatch(output.env, /^GEMINI_BASE_URL=/m);
       assert.doesNotMatch(output.env, /^GITHUB_API_BASE_URL=/m);
       assert.ok(output.notes.includes('PROXY_ENABLED'));
-      assert.ok(output.notes.includes('/journal/feeds/:id'));
+      assert.ok(output.notes.includes('/blog/*') && output.notes.includes('/media/assets/'));
+      assert.equal(services.backend.environment.MYRIAD_ACCEPT_MISSING_MEDIA, '0');
+      assert.equal(services.backend.environment.CLOCK_CHECK_ENABLED, 'true');
       assert.ok(services.updater.volumes.some(v => v.target === '/host/compose/.env' && v.type === 'bind'), 'Updater receives a real env file');
       if (panelId === 'caddy') assert.ok(output.caddy.includes('example.com') && output.caddy.includes('reverse_proxy'));
       if (!['coolify', 'dokploy', 'npm', 'caddy'].includes(panelId)) assert.ok(output.nginx.includes('proxy_pass'));

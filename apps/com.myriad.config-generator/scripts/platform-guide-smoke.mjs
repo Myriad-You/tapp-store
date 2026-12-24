@@ -17,6 +17,7 @@ for (const panel of panels) {
     assert.ok(guide.includes('重建'));
     assert.ok(!guide.includes('127.0.0.1'), 'Container proxy never instructed to forward to its own loopback');
   }
+  assert.equal(guide.includes('proxy_read_timeout 3600s'), panel === 'npm', 'NPM needs the longer read timeout set by hand');
   const dynamic = buildTraefikConfig(panel, ctx);
   assert.equal(Boolean(dynamic), ['coolify', 'dokploy'].includes(panel));
   if (dynamic) {

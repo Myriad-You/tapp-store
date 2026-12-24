@@ -205,6 +205,17 @@ function inspectLegacy(composeText,envText) {
   report.warnings.push('Back up PostgreSQL and data volumes before applying; do not delete volumes or initialize a new deployment directory.');
   return {compose:compose,env:env,statePatch:statePatch,report:report,project:project,root:root,extraNetwork:extra,storage:storage};
 }
+// Releases after MIN_FROM publish it as min_from_version; older sites must start MIN_FROM once.
+var MIN_FROM='v0.6.1';
+function release(tag){var m=/^v?(\d+)\.(\d+)\.(\d+)(?:-|$)/.exec(tag||'');return m?[+m[1],+m[2],+m[3]]:null;}
+function compareRelease(a,b){for(var i=0;i<3;i++)if(a[i]!==b[i])return a[i]-b[i];return 0;}
+/** Returns the installed tag when it cannot jump straight to targetTag, otherwise ''. Unknown tags are not guessed. */
+function blockedUpgradeFrom(legacy,targetTag){
+  var image=String(legacy.compose.services.backend.image||'').split('@')[0];
+  var tag=image.slice(image.lastIndexOf('/')+1).split(':')[1]||'';
+  var from=release(tag),target=release(targetTag),min=release(MIN_FROM);
+  return from&&target&&compareRelease(from,min)<0&&compareRelease(target,min)>0?tag:'';
+}
 function serializeEnv(env){return '# Upgrade output: contains existing secrets. Keep private.\n'+Object.keys(env).map(function(key){return key+"='"+String(env[key]).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"'";}).join('\n')+'\n';}
 function upgradeGenerated(generated,legacy) {
   if(!legacy||!legacy.compose||!legacy.env)fail('upgrade','inspect both existing files before generating');
@@ -295,4 +306,4 @@ function upgradeGenerated(generated,legacy) {
   var output=yaml.dump(escaped,{schema:yaml.CORE_SCHEMA,noRefs:true,lineWidth:-1,noCompatMode:true});
   return {compose:output,env:serializeEnv(env),guardEnv:serializeEnv(guard),deploy:Storage.replacePreparation(generated.deploy,legacy.storage,confirmedRoot,legacy.project)+'\n\n## Existing deployment upgrade\n\nKeep the original deployment directory and project name. Back up PostgreSQL and data volumes. Review the Compose diff, verify with `docker compose --env-file .env config`, then apply with `docker compose --env-file .env up -d`. Never delete data volumes or initialize fresh storage during this upgrade.\n'+['preserved','added','warnings'].map(function(kind){return '\n### '+kind+'\n\n'+report[kind].map(function(item){return '- '+item;}).join('\n')+'\n';}).join(''),report:report};
 }
-module.exports={parseEnv:parseEnv,inspectLegacy:inspectLegacy,upgradeGenerated:upgradeGenerated};
+module.exports={MIN_FROM:MIN_FROM,blockedUpgradeFrom:blockedUpgradeFrom,parseEnv:parseEnv,inspectLegacy:inspectLegacy,upgradeGenerated:upgradeGenerated};

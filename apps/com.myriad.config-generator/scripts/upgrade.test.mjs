@@ -260,3 +260,17 @@ test('stale distinct updater pins cannot override fresh or upgraded deployment t
   assertShared(engine.inspectLegacy(migrated.compose, migrated.env.replace(/^UPDATER_TAG=.*$/m, 'UPDATER_TAG=v1.2.6')), 'v1.2.6');
   assert.equal(engine.parseEnv(migrated.env).UPDATER_GATEWAY_IMAGE_REF, undefined);
 });
+test('sites older than v0.6.1 must stop at v0.6.1 first; newer, equal and unknown versions pass',()=>{
+ const at=tag=>{const c=fixture();c.services.backend.image='docker.io/somekawahitomi/myriad-backend:'+tag;return engine.inspectLegacy(JSON.stringify(c),oldEnv);};
+ for(const tag of ['v0.5.8','0.6.0','v0.6.0@sha256:'+'a'.repeat(64)])assert.equal(engine.blockedUpgradeFrom(at(tag),'v0.9.0'),tag.split('@')[0]);
+ for(const tag of ['v0.6.1','v0.6.3','v0.9.0','old'])assert.equal(engine.blockedUpgradeFrom(at(tag),'v0.9.0'),'');
+ assert.equal(engine.blockedUpgradeFrom(at('v0.5.8'),'v0.6.1'),'');
+});
+test('operator choices for missing media and clock checks survive an upgrade',()=>{
+ const old=generate({composeHostRoot:'/srv/existing'});
+ const env=old.env.replace('MYRIAD_ACCEPT_MISSING_MEDIA=0','MYRIAD_ACCEPT_MISSING_MEDIA=1')+'CLOCK_CHECK_THRESHOLD_SECS=120\n';
+ const next=generate({composeHostRoot:'/srv/existing',myriadTag:'v1.2.4'});
+ const result=engine.upgradeGenerated({compose:next.compose,env:next.env,guardEnv:next.guard,deploy:next.notes},engine.inspectLegacy(old.compose,env));
+ const backend=engine.inspectLegacy(result.compose,result.env).compose.services.backend.environment;
+ assert.equal(backend.MYRIAD_ACCEPT_MISSING_MEDIA,'1');assert.equal(backend.CLOCK_CHECK_THRESHOLD_SECS,'120');assert.equal(backend.CLOCK_CHECK_ENABLED,'true');
+});

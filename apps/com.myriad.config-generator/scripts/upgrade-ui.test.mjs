@@ -101,3 +101,9 @@ test('page blocks directory generation with an incompatible selected updater rel
   assert.ok(page.notifications.some(n=>/v0.5.8/.test(n.message)),page.notifications.map(n=>n.message).join('\n'));
   page.enter('updater-tag','v0.5.8');assert.ok((await page.output()).compose);
 });
+test('page explains the required v0.6.1 stop and continues once it is selected',async t=>{
+  const page=await openPage(t);page.inspect(legacy({myriadTag:'v0.5.8'}));page.enter('myriad-tag','v0.9.0');
+  assert.equal((await page.output()).compose,'');
+  assert.ok(page.notifications.some(n=>/v0\.5\.8/.test(n.message)&&/v0\.6\.1/.test(n.message)),page.notifications.map(n=>n.message).join('\n'));
+  page.enter('myriad-tag','v0.6.1');assert.ok((await page.output()).compose,page.notifications.map(n=>n.message).join('\n'));
+});

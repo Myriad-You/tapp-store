@@ -62,7 +62,7 @@ function buildPlatformGuide(panelId, ctx) {
       'docker network connect ' + shellQuote(network) + ' OUTER_PROXY_CONTAINER', '```',
       '只连接外层反代到业务网络；不要给 Myriad 的 proxy、worker 或 backend 增加面板网络。不要将外层反代加入 admin / docker-guard 网络。',
       '一次 network connect 在外层容器重建后会丢失。将业务网络作为 external 网络加入外层反代自己的持久 Compose 配置；若面板重写该配置，需在反代重建后重新连接并验证。普通容器重启与容器重建不是同一操作。');
-    if (panelId === 'npm') lines.push('', 'NPM → Proxy Hosts：Domain Names 填域名，Scheme 选 http，Forward Hostname 填 `myriad-proxy`，Forward Port 填 `80`，启用 Websockets Support，申请 SSL 并启用 Force SSL。必须整站 `/` 转发，不能只配置 `/api`。', '[NPM 官方网络说明](https://nginxproxymanager.com/advanced-config/#best-practice-use-a-docker-network)');
+    if (panelId === 'npm') lines.push('', 'NPM → Proxy Hosts：Domain Names 填域名，Scheme 选 http，Forward Hostname 填 `myriad-proxy`，Forward Port 填 `80`，启用 Websockets Support，申请 SSL 并启用 Force SSL。在 Advanced 里加一行 `proxy_read_timeout 3600s;`，否则生成形象等耗时操作会中途断开。必须整站 `/` 转发，不能只配置 `/api`。', '[NPM 官方网络说明](https://nginxproxymanager.com/advanced-config/#best-practice-use-a-docker-network)');
     else {
       lines.push('', '下载生成的 `myriad-traefik.yml`，作为外层 Traefik 的动态配置使用。它将整站（包括 WebSocket 和联邦路径）转发到 `myriad-proxy:80`。检查外层 Traefik 的 entryPoints 与 `letsencrypt` resolver 名称；若实际名称不同，只修改动态配置。避免同时为该域名建立另一条自动路由。');
       if (panelId === 'coolify') lines.push('Coolify：这里采用上面的主机 Compose 栈，使用 Servers → 目标服务器 → Proxy → Dynamic Configurations 添加该文件。不使用 Docker Compose Empty 自动部署该栈，也不让其改写 Myriad 容器和网络。Git-based Application 的 Raw Compose 是另一种高级路径，必须额外核实固定项目名与真实文件目录，不能当作 Compose Empty 的开关。', '[Coolify 动态路由](https://coolify.io/docs/core/networking/proxy/traefik/load-balancing)', '[Coolify Raw Compose 边界](https://coolify.io/docs/applications/builds/docker-compose)');

@@ -728,6 +728,7 @@ var I18N_FALLBACK = {
   "deployment.verify": "检查站点与三个进程",
   "deployment.verifyBody": "检查 backend、federation-worker 和 persona-worker，再打开域名检查 HTTPS。首次安装按提示创建所有者。",
   "error.badComposeRoot": "请输入原 Docker 主机上的绝对部署目录，如 /opt/myriad；不能含空格、.. 或控制字符。",
+  "error.upgradeFrom": "旧站是 {from}，不能直接升级到 {target}。请先把 Myriad 版本选为 {min}，生成并启动一次，再升级到 {target}。",
   "error.storageUpdater": "目录存储要求 updater/Guard 稳定版 v0.5.8 或更新版本。请等待兼容版本发布并选择该版本；旧命名卷升级会保留原卷。",
   "error.businessDigest": "业务和 proxy 版本请填写版本标签，不要附加 digest；更新器需要切换这些标签。Guard 和 updater 会单独锁定 digest。"
 };
@@ -1120,11 +1121,19 @@ services:
       SERVER_PORT: 1103
       DATA_DIR: /app/data
       CACHE_DIR: /app/cache
+      # Only needed when no intact media can verify the old data volume.
+      # Confirm the mounts and missing files before enabling for one upgrade.
+      MYRIAD_ACCEPT_MISSING_MEDIA: \${MYRIAD_ACCEPT_MISSING_MEDIA:-0}
 {{BACKEND_WORKER_PASSWORD_LINES}}      JWT_SECRET: \${JWT_SECRET}
       MYRIAD_SETUP_SECRET: \${MYRIAD_SETUP_SECRET:?Set MYRIAD_SETUP_SECRET in .env}
       ANALYTICS_SALT: \${ANALYTICS_SALT:-}
       TAPP_STORE_STATS_URL: \${TAPP_STORE_STATS_URL:-https://stats.store.myriad.you}
       TAPP_STORE_STATS_ENABLED: \${TAPP_STORE_STATS_ENABLED:-true}
+      # The site measures its host's clock (SNTP, then HTTPS Date) and keeps real time itself.
+      CLOCK_CHECK_ENABLED: \${CLOCK_CHECK_ENABLED:-true}
+      CLOCK_CHECK_NTP_SERVERS: \${CLOCK_CHECK_NTP_SERVERS:-time.cloudflare.com,time.google.com,pool.ntp.org}
+      CLOCK_CHECK_HTTPS_URLS: \${CLOCK_CHECK_HTTPS_URLS:-https://www.cloudflare.com,https://www.google.com}
+      CLOCK_CHECK_THRESHOLD_SECS: \${CLOCK_CHECK_THRESHOLD_SECS:-60}
       TRUST_PROXY_HEADERS: "true"
       TRUST_PROXY_PEERS: \${TRUST_PROXY_PEERS:-127.0.0.0/8,::1,172.17.0.0/16,172.28.0.0/16}
       CORS_ORIGINS: \${CORS_ORIGINS:-http://localhost}
@@ -1321,7 +1330,7 @@ services:
       options: { max-size: "10m", max-file: "3" }
 
   # proxy: only public host port. SPA → frontend; persona prefixes → persona-worker;
-  # federation HTTP/WS + AP/media → federation-worker; remaining /api, health, SEO → backend.
+  # federation HTTP/WS + AP → federation-worker; remaining /api, media, /blog, health, SEO → backend.
   # Outer TLS must whole-site reverse-proxy here — not /api-only. Preserve public Host
   # for ActivityPub HTTP Signatures. Bind stays HTTP_BIND_ADDRESS:HTTP_PORT (1Panel-friendly).
   proxy:
@@ -1503,6 +1512,9 @@ var ENV_TEMPLATE = `# Myriad .env — chmod 600，勿提交 Git
 # 禁止 :latest
 
 MYRIAD_TAG={{MYRIAD_TAG}}
+# Normally verified missing legacy media is handled automatically. If all
+# media is missing, check mounts first, enable for one upgrade, then reset.
+MYRIAD_ACCEPT_MISSING_MEDIA=0
 # PROXY_TAG is separate from MYRIAD_TAG — bump when proxy gains AP routing / federation fixes
 PROXY_TAG={{PROXY_TAG}}
 # Shared deployment target for Guard, updater and updater-gateway.
@@ -1564,6 +1576,9 @@ MYRIAD_SETUP_SECRET={{MYRIAD_SETUP_SECRET}}
 ANALYTICS_SALT={{ANALYTICS_SALT}}
 TAPP_STORE_STATS_URL=https://stats.store.myriad.you
 TAPP_STORE_STATS_ENABLED=true
+# The site measures its host's clock and keeps real time itself.
+# CLOCK_CHECK_ENABLED=true
+# CLOCK_CHECK_THRESHOLD_SECS=60
 
 CORS_ORIGINS={{CORS_ORIGINS}}
 # BASE_URL / FRONTEND_URL = public HTTPS origin (required for federation Actor URLs)
@@ -1589,7 +1604,7 @@ MYRIAD_GUARD_ENV_FILE={{MYRIAD_GUARD_ENV_FILE}}
 
 // Whole-site reverse proxy to Myriad proxy (NOT /api-only). Federation paths that
 // MUST reach proxy: /.well-known/webfinger, /.well-known/nodeinfo, /nodeinfo/2.1,
-// /inbox, /users/, /media/federation/, /activities/ /notes/ /reports/ /tapps/
+// /inbox, /users/, /media/assets/, /activities/ /notes/ /reports/ /tapps/
 // /library/ /phantasi/articles/, plus /api/* (federation WS under
 // /api/federation/*/ws).
 var DEFAULT_NGINX_TEMPLATE = `server {
@@ -1608,7 +1623,7 @@ var DEFAULT_NGINX_TEMPLATE = `server {
 
     # Whole-site → Myriad proxy (SPA + /api + federation). Do NOT proxy only /api.
     # Must reach proxy: /.well-known/webfinger, /.well-known/nodeinfo, /nodeinfo/2.1,
-    # /inbox, /users/, /media/federation/, /phantasi/articles/, /api/* (incl. WS).
+    # /inbox, /users/, /media/assets/, /phantasi/articles/, /api/* (incl. WS).
     # Preserve Host for HTTP Signatures.
     location / {
         proxy_pass http://127.0.0.1:{{HTTP_PORT}};
@@ -1660,7 +1675,7 @@ var DEFAULT_EXTRA_NGINX_TEMPLATE = `server {
 
     # Whole-site → Myriad proxy (SPA + /api + federation). Do NOT proxy only /api.
     # Must reach proxy: /.well-known/webfinger, /.well-known/nodeinfo, /nodeinfo/2.1,
-    # /inbox, /users/, /media/federation/, /phantasi/articles/, /api/* (incl. WS).
+    # /inbox, /users/, /media/assets/, /phantasi/articles/, /api/* (incl. WS).
     # Preserve Host for HTTP Signatures.
     location / {
         proxy_pass http://127.0.0.1:{{HTTP_PORT}};
@@ -1720,8 +1735,8 @@ var DEPLOY_NOTES_TEMPLATE = `# Myriad 部署
 
 - \`BASE_URL\` / \`FRONTEND_URL\` = 公网 HTTPS 源站（如 \`https://{{MAIN_DOMAIN}}\`），用于 Actor URL；联邦必填。
 - 外层 Nginx/Caddy 必须 **整站** 反代到 Myriad proxy（\`HTTP_BIND_ADDRESS:HTTP_PORT\`），**请勿仅反代 /api**。
-- proxy 再分：persona 前缀 → \`persona-worker\`；联邦 HTTP/WS / AP / 媒体 → \`federation-worker\`；其余 \`/api\`、health、SEO → web。
-- Journal SEO 壳（\`/journal\`、\`/journal/notes\`、\`/journal/articles/*\`）同样走整站反代。\`/journal/friends\` 与 \`/journal/topics/*\` 是 crawler 的 noindex 壳。已无独立 \`/journal/feeds/:id\`。
+- proxy 再分：persona 前缀 → \`persona-worker\`；联邦 HTTP/WS / AP → \`federation-worker\`；其余 \`/api\`、媒体、\`/blog\`、health、SEO → web。
+- 博客在 \`/blog\` 与 \`/blog/*\`，由 backend 直接输出页面，同样走整站反代；RSS 是 \`/api/phantasi/notes.xml\`。从 v0.6.x 升级后，旧的 \`/journal\` 链接会失效，不会自动跳转。
 - 关闸时 \`federation-worker\` 以退出码 0 结束（\`restart: on-failure\` 不空转）。生产公网对已退出 worker 是 proxy **502**，不是 web 404。
 - 以下路径必须到达 proxy：
   - \`/.well-known/webfinger\`
@@ -1729,7 +1744,7 @@ var DEPLOY_NOTES_TEMPLATE = `# Myriad 部署
   - \`/nodeinfo/2.1\`
   - \`/inbox\`
   - \`/users/\`
-  - \`/media/federation/\`
+  - \`/media/assets/\`
   - \`/activities/\` \`/notes/\` \`/reports/\` \`/tapps/\` \`/library/\` \`/phantasi/articles/\`（对象解引用前缀）
   - \`/api/*\`（含联邦 WebSocket \`/api/federation/*/ws\`）
 - ACME：\`/.well-known/acme-challenge/\` 由外层 Nginx 本地提供；其余 \`.well-known\` 仍走 proxy。
@@ -2619,14 +2634,14 @@ async function refreshLatestTags(inputs, channelSelect, opts) {
 
 // Whole-site reverse proxy to Myriad proxy — never rewrite to /api-only.
 // Federation paths that MUST reach proxy: /.well-known/webfinger, /.well-known/nodeinfo,
-// /nodeinfo/2.1, /inbox, /users/, /media/federation/, /phantasi/articles/, /api/*
+// /nodeinfo/2.1, /inbox, /users/, /media/assets/, /phantasi/articles/, /api/*
 // (WS under /api/federation/*/ws).
 function buildNginxProxyLocation(httpPort, indent) {
   var childIndent = indent + '    ';
   return [
     indent + '# Whole-site → Myriad proxy (SPA + /api + federation). Do NOT proxy only /api.',
     indent + '# Must reach proxy: /.well-known/webfinger, /.well-known/nodeinfo, /nodeinfo/2.1,',
-    indent + '# /inbox, /users/, /media/federation/, /phantasi/articles/, /api/* (incl. WS).',
+    indent + '# /inbox, /users/, /media/assets/, /phantasi/articles/, /api/* (incl. WS).',
     indent + '# Preserve Host for HTTP Signatures.',
     indent + 'location / {',
     childIndent + 'proxy_pass http://127.0.0.1:' + httpPort + ';',
@@ -4370,6 +4385,10 @@ function applyPlaceholders(template, map) {
 function generateConfigs() {
   state.mallocArenaMax = resolveMallocArenaMax(state.limitPreset);
   if ((!upgradeSession.legacy || upgradeSession.legacy.storage.kind === 'bind') && !Storage.supportsBind(state.updaterTag)) throw new Error(t('error.storageUpdater'));
+  if (upgradeSession.legacy) {
+    var blockedFrom = UpgradeEngine.blockedUpgradeFrom(upgradeSession.legacy, state.myriadTag);
+    if (blockedFrom) throw new Error(t('error.upgradeFrom', { from: blockedFrom, target: state.myriadTag, min: UpgradeEngine.MIN_FROM }));
+  }
   if (!upgradeSession.legacy && state.dbMode !== 'external' && !isValidPgMajor(state.dbVersion)) {
     throw new Error(t('error.badPgVersion', { min: PG_VERSION_MIN, max: PG_VERSION_MAX }));
   }
