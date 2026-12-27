@@ -141,6 +141,7 @@ var SearchSubmitCore = (function () {
   }
 
   function apiData(value) {
+    if (value && value.success === false) throw new Error(value.message || value.error || '请求失败');
     return value && value.success === true && Object.prototype.hasOwnProperty.call(value, 'data')
       ? value.data
       : value;
@@ -281,6 +282,9 @@ var SearchSubmitCore = (function () {
     var parts = [];
     for (var c = 0; c < chunks.length; c++) {
       parts.push(await submitToProvider(config, chunks[c]));
+      // 确认服务商接受一批后再写去重记录；后续批次失败不影响已完成的进度。
+      markSeen(chunks[c]);
+      await saveSeen();
     }
     var summary = parts.join('；');
     await record(true, label || providerName(config.provider), '共 ' + urls.length + ' 条：' + summary);
@@ -669,8 +673,9 @@ var SearchSubmitCore = (function () {
     var urls = [];
     try {
       for (var page = 1; page <= NOTE_MAX_PAGES; page++) {
-        var result = await api.list({ limit: NOTE_PAGE_SIZE, page: page, filter: 'all' });
-        var items = (result && result.items) || [];
+        var result = apiData(await api.list({ limit: NOTE_PAGE_SIZE, page: page, filter: 'all' }));
+        if (!result || !Array.isArray(result.items)) throw new Error('未能读取文章列表');
+        var items = result.items;
         if (!items.length) break;
         for (var i = 0; i < items.length; i++) {
           var item = items[i];
@@ -698,6 +703,10 @@ var SearchSubmitCore = (function () {
     state.running = true;
     try {
       var config = await readAll();
+      if (!config.auto.enabled) return { skipped: true, reason: '自动发现未启用' };
+      if (!config.auto.articlesEnabled && !(config.auto.sourcesEnabled && config.auto.sources.length)) {
+        return { skipped: true, reason: '未配置自动发现来源' };
+      }
       var invalid = configError(config);
       if (invalid) {
         await saveStatus({ lastRunAt: Date.now(), lastRunReason: invalid, lastRunTrigger: trigger });
@@ -707,13 +716,13 @@ var SearchSubmitCore = (function () {
       var discovered = [];
       var warnings = [];
 
-      if (config.auto.enabled && config.auto.articlesEnabled) {
+      if (config.auto.articlesEnabled) {
         var notes = await discoverFromNotes(config);
         for (var n = 0; n < notes.urls.length; n++) discovered.push(notes.urls[n]);
         if (notes.error) warnings.push('手账文章：' + notes.error);
       }
 
-      if (config.auto.enabled && config.auto.sourcesEnabled && config.auto.sources.length) {
+      if (config.auto.sourcesEnabled && config.auto.sources.length) {
         var sources = await discoverFromSources(config);
         for (var s = 0; s < sources.urls.length; s++) discovered.push(sources.urls[s]);
         for (var e = 0; e < sources.errors.length; e++) warnings.push('来源：' + sources.errors[e]);
@@ -731,10 +740,11 @@ var SearchSubmitCore = (function () {
       var result = '';
 
       if (!baselineDone) {
-        // 只做一次基线：把当前已存在的 URL 全部记为「已提交」，
-        // 之后每轮只推送真正新出现的链接，避免一启用就全量推送。
+        // 来源必须全部读完，否则恢复后旧链接会被误认为新增。
+        if (warnings.length) throw new Error('未建立基线，下次运行重试；' + warnings.join('；'));
         markSeen(unique);
-        await Promise.all([saveSeen(), saveStatus({ baselineDone: true })]);
+        await saveSeen();
+        await saveStatus({ baselineDone: true });
         result = '已建立基线：记录 ' + unique.length + ' 条 URL，下次运行只提交新增内容';
       } else if (!fresh.length) {
         result = '本次未发现新增 URL（共扫描 ' + unique.length + ' 条）';
@@ -752,8 +762,6 @@ var SearchSubmitCore = (function () {
         enqueued = fresh;
         result = '发现 ' + fresh.length + ' 条新增 URL，已加入待提交队列';
       } else {
-        markSeen(fresh);
-        await saveSeen();
         result = '新增 ' + fresh.length + ' 条：' + (await submitBatch(config, fresh, '自动提交 · ' + trigger));
       }
 
@@ -809,8 +817,7 @@ var SearchSubmitCore = (function () {
     }
     var result = await submitBatch(config, pending, '定时提交 · ' + trigger);
     state.queue = [];
-    markSeen(pending);
-    await Promise.all([saveQueue(), saveSeen()]);
+    await saveQueue();
     var reason = '已提交 ' + pending.length + ' 条';
     if (dropped) reason += '，移除 ' + dropped + ' 条无效 URL';
     await saveStatus({ lastFlushAt: Date.now(), lastFlushReason: reason });
@@ -1060,8 +1067,6 @@ var SearchSubmitCore = (function () {
       await saveConfig(config);
       var message = await submitBatch(config, parsed.urls);
       if (parsed.ignored) message += '，本地忽略 ' + parsed.ignored + ' 条';
-      markSeen(parsed.urls);
-      await saveSeen();
       $('last-result').textContent = message;
       renderStatus();
       await note(message);
