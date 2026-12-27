@@ -1,7 +1,7 @@
 {
   "id": "cn.wyyzxzyg.daily-brief",
   "name": "今日简报",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "minSystemVersion": "0.6.2",
   "description": "汇总 Phantasi 阅读内容，快速生成一份清晰、可回看的今日简报。",
   "locales": {
@@ -46,7 +46,7 @@
       "sizes": ["2x2", "4x2", "4x4"],
       "refreshPolicy": { "mode": "event", "refreshOnVisible": true },
       "category": "utility",
-      "entry": "main.js",
+      "entry": "widget.js",
       "settings": [
         {
           "key": "maxLines",
@@ -109,5 +109,5 @@
     }
   ],
   "core": { "entry": "main.js" },
-  "page": { "template": "page.html", "styles": "page.css" }
+  "page": { "entry": "page.js", "template": "page.html", "styles": "page.css" }
 }
