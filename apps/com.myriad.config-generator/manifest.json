@@ -1,7 +1,7 @@
 {
   "id": "com.myriad.config-generator",
   "name": "Myriad 安装配置生成",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "minSystemVersion": "0.2.1",
   "description": "生成新安装配置或导入旧 Compose 与 .env 升级，提供十种平台的部署与反代指南",
   "locales": {
@@ -17,7 +17,7 @@
   "category": "developer",
   "author": {
     "name": "Myriad Team",
-    "url": "https://github.com/Myriad-You"
+    "url": "https://github.com/AnivataAI"
   },
   "permissions": [
     "storage:read",
@@ -47,10 +47,10 @@
       "access": "public",
       "type": "http",
       "method": "GET",
-      "endpoint": "https://api.github.com/repos/Myriad-You/Myriad/releases?per_page=20",
+      "endpoint": "https://api.github.com/repos/AnivataAI/Myriad/releases?per_page=20",
       "headers": {
         "Accept": "application/vnd.github+json",
-        "User-Agent": "Myriad-Config-Generator (https://github.com/Myriad-You/tapp-store)"
+        "User-Agent": "Myriad-Config-Generator (https://github.com/AnivataAI/tapp-store)"
       },
       "cacheTtl": 300
     }
