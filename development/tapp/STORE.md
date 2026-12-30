@@ -9,7 +9,7 @@
 | [`.tapp` 文件格式](../../features/TAPP_FILE_FORMAT.md) | ZIP 安装包布局（文件安装） |
 | [REST API](REST_API.md) | 宿主 `/api/tapps/*` 端点 |
 | [快速入门](QUICKSTART.md) | 本地开发与 CLI 打包 |
-| 官方仓库 | [Myriad-You/tapp-store](https://github.com/Myriad-You/tapp-store)（仓库 README 与 `development/tapp/` 镜像本协议） |
+| 官方仓库 | [AnivataAI/tapp-store](https://github.com/AnivataAI/tapp-store)（仓库 README 与 `development/tapp/` 镜像本协议） |
 
 **术语**
 
@@ -65,7 +65,7 @@ flowchart TB
 
 | 项 | 值 |
 | -- | -- |
-| 仓库 | https://github.com/Myriad-You/tapp-store |
+| 仓库 | https://github.com/AnivataAI/tapp-store |
 | 目录 URL（预置官方源） | `https://raw.githubusercontent.com/Myriad-You/tapp-store/main/index.json` |
 | `base_url` | `https://raw.githubusercontent.com/Myriad-You/tapp-store/main` |
 | 预置 | 迁移 `002_tapp_system` 写入 `tapp_store_sources`，`official=true`，默认启用 |
@@ -454,7 +454,7 @@ REST 商店安装仍是 body `source: "store"` + `storeSource: catalogRef`（源
 
 ## 发布到商店
 
-官方源仓库 [Myriad-You/tapp-store](https://github.com/Myriad-You/tapp-store) 的发布流程以该仓库 README 为准（CI 强制执行）。摘要：
+官方源仓库 [AnivataAI/tapp-store](https://github.com/AnivataAI/tapp-store) 的发布流程以该仓库 README 为准（CI 强制执行）。摘要：
 
 ### 开发者流程（官方源）
 
@@ -544,7 +544,7 @@ REST 商店安装仍是 body `source: "store"` + `storeSource: catalogRef`（源
 
 | 项 | 说明 |
 | -- | ---- |
-| 代码 | 商店仓库 [`edge/`](https://github.com/Myriad-You/tapp-store/tree/main/edge) |
+| 代码 | 商店仓库 [`edge/`](https://github.com/AnivataAI/tapp-store/tree/main/edge) |
 | 正式 URL | **`https://stats.store.myriad.you`** |
 | 计什么 | **安装成功**（`event=install`）；`update` 单独计数；不计 preview / 浏览 |
 | 真值 | Edge DO 原子计数 + KV 镜像；**不**写回 `index.json` |
@@ -587,7 +587,7 @@ REST 商店安装仍是 body `source: "store"` + `storeSource: catalogRef`（源
 
 修改商店协议或拉包逻辑时至少核对：
 
-1. 官方 [tapp-store](https://github.com/Myriad-You/tapp-store) 的 `index.json` 与 README；
+1. 官方 [tapp-store](https://github.com/AnivataAI/tapp-store) 的 `index.json` 与 README；
 2. `RemoteStoreService` 类型与下载字段；
 3. `store_package.rs` 与客户端 `downloadAppPackage` 对必填资源/assets 行为一致；
 4. `TappInstallationApi.installFromStore` 回退条件与大包阈值；

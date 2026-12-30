@@ -6,7 +6,7 @@
 
 | 内容 | 位置 |
 | ---- | ---- |
-| Myriad 系统架构 | [Myriad `docs/development/ARCHITECTURE.md`](https://github.com/Myriad-You/Myriad/blob/preview/docs/development/ARCHITECTURE.md) |
+| Myriad 系统架构 | [Myriad `docs/development/ARCHITECTURE.md`](https://github.com/AnivataAI/Myriad/blob/preview/docs/development/ARCHITECTURE.md) |
 | **Tapp 运行时 / 安装架构** | [tapp/ARCHITECTURE.md](./tapp/ARCHITECTURE.md) |
 | **商店目录与安装** | [tapp/STORE.md](./tapp/STORE.md) |
 

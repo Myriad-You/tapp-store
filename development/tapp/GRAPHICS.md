@@ -188,7 +188,7 @@ const gltf = await new GLTFLoader(manager).loadAsync("assets/cube.glb");
 内置示例仅 **helloWorld**（`com.myriad.hello-world`）。Three.js 官方 Page 是商店里的
 **Three 实验室**（`com.myriad.three-lab`）：`getUrlMap` + `rewriteUrl` 接 Loader、
 pause 停 rAF、destroy 时 `dispose`。社交客户端 **Aro**、联机 **斗地主** 等完整应用同样发布在官方
-[tapp-store](https://github.com/Myriad-You/tapp-store)
+[tapp-store](https://github.com/AnivataAI/tapp-store)
 （`apps/com.myriad.aro`、`apps/com.myriad.doudizhu`、`apps/com.myriad.three-lab`），
 经商店索引安装。目录协议、`manifest.assets` 在商店中的路径拼接与安装回退见
 [Tapp 商店](STORE.md)。

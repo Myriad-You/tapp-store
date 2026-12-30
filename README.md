@@ -6,9 +6,9 @@
 | -- | -- |
 | 目录 URL（Myriad 预置官方源） | `https://raw.githubusercontent.com/Myriad-You/tapp-store/main/index.json` |
 | `base_url` | `https://raw.githubusercontent.com/Myriad-You/tapp-store/main` |
-| 权威文档 | [Tapp 商店](https://github.com/Myriad-You/myriad-tapp/blob/main/docs/STORE.md)（myriad-tapp） · [Tapp 开发索引](https://github.com/Myriad-You/Myriad/blob/preview/docs/development/TAPP_DEVELOPMENT.md)（Myriad） |
+| 权威文档 | [Tapp 商店](https://github.com/AnivataAI/myriad-tapp/blob/main/docs/STORE.md)（myriad-tapp） · [Tapp 开发索引](https://github.com/AnivataAI/Myriad/blob/preview/docs/development/TAPP_DEVELOPMENT.md)（Myriad） |
 
-> **契约与作者文档以 [myriad-tapp](https://github.com/Myriad-You/myriad-tapp) 为准，宿主文档以 Myriad 主仓库为准。** 本仓库的 `development/` 与 `features/` 是面向商店贡献者的镜像，可能滞后；冲突时以 myriad-tapp `docs/` 和 Myriad `docs/development/tapp/` 为准。
+> **契约与作者文档以 [myriad-tapp](https://github.com/AnivataAI/myriad-tapp) 为准，宿主文档以 Myriad 主仓库为准。** 本仓库的 `development/` 与 `features/` 是面向商店贡献者的镜像，可能滞后；冲突时以 myriad-tapp `docs/` 和 Myriad `docs/development/tapp/` 为准。
 >
 > 新 3D 包请声明 `runtimeModules: ["three"]`，不要把 Three 打进商店包。新联机包用 `Tapp.game`（`game:session` + 联邦权限）。已上架的五子棋 / 斗地主仍走普通房间自定义 `message_type`，在未声明 `game` 时保持兼容。
 
@@ -18,7 +18,7 @@
 2. 管理员也可在 Tapp Store 设置中添加第三方目录 URL（须指向可公开 GET 的 `index.json`）。
 3. 用户在商店 UI 浏览列表（浏览器直连索引）；安装时优先由 **后端** 出站下载，失败或大包时回退为浏览器下载 + direct 安装。
 
-细节见 myriad-tapp [STORE.md](https://github.com/Myriad-You/myriad-tapp/blob/main/docs/STORE.md)。
+细节见 myriad-tapp [STORE.md](https://github.com/AnivataAI/myriad-tapp/blob/main/docs/STORE.md)。
 
 ## 仓库结构
 
@@ -156,7 +156,7 @@ Manifest 若声明了 `page.styles` / `page.template`，索引必须提供对应
 > 安装相关字段以 `apps/<id>/manifest.json` 为唯一权威；商店展示字段写 `catalog.json`。
 
 1. Fork 本仓库，从 `main` 开分支。
-2. **只**在一个 `apps/{id}/` 下添加或修改完整包文件（建议先用 [`@myriad-you/tapp-cli`](https://github.com/Myriad-You/myriad-tapp/tree/main/tools/tapp-cli) 本地 `check` / `pack`，版本与 PR 检查一致）。可附带文档或脚本，但不可夹带第二个 app。
+2. **只**在一个 `apps/{id}/` 下添加或修改完整包文件（建议先用 [`@myriad-you/tapp-cli`](https://github.com/AnivataAI/myriad-tapp/tree/main/tools/tapp-cli) 本地 `check` / `pack`，版本与 PR 检查一致）。可附带文档或脚本，但不可夹带第二个 app。
 3. 确保 `manifest.id` === 文件夹名；**semver bump**；`category` 使用稳定 ID（见下）。
 4. （可选）写 `apps/{id}/catalog.json` 维护商店文案 / tags / preview / `locales` / featured（**不要**改根 `index.json`）。
 5. 本地校验：

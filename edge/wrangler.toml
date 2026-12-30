@@ -13,7 +13,7 @@ workers_dev = true
 crons = ["0 */6 * * *"]
 
 [vars]
-CATALOG_URL = "https://raw.githubusercontent.com/Myriad-You/tapp-store/main/index.json"
+CATALOG_URL = "https://raw.githubusercontent.com/AnivataAI/tapp-store/main/index.json"
 ALLOW_UNKNOWN_APPS = "false"
 ALLOW_ANONYMOUS_HITS = "false"
 HIT_RATE_LIMIT_PER_MIN = "120"
