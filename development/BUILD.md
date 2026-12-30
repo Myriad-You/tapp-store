@@ -4,8 +4,8 @@
 
 | 内容 | 位置 |
 | ---- | ---- |
-| 从源码构建 | [Myriad `docs/development/BUILD.md`](https://github.com/Myriad-You/Myriad/blob/preview/docs/development/BUILD.md) |
-| Docker 部署 | [Myriad `docs/deployment/DOCKER_DEPLOYMENT.md`](https://github.com/Myriad-You/Myriad/blob/preview/docs/deployment/DOCKER_DEPLOYMENT.md) |
-| 本地 Tapp 工具 | [myriad-tapp `tools/tapp-cli`](https://github.com/Myriad-You/myriad-tapp/tree/main/tools/tapp-cli) |
+| 从源码构建 | [Myriad `docs/development/BUILD.md`](https://github.com/AnivataAI/Myriad/blob/preview/docs/development/BUILD.md) |
+| Docker 部署 | [Myriad `docs/deployment/DOCKER_DEPLOYMENT.md`](https://github.com/AnivataAI/Myriad/blob/preview/docs/deployment/DOCKER_DEPLOYMENT.md) |
+| 本地 Tapp 工具 | [myriad-tapp `tools/tapp-cli`](https://github.com/AnivataAI/myriad-tapp/tree/main/tools/tapp-cli) |
 
 在本仓库贡献应用不需要编译 Myriad：编辑 `apps/` 与 `index.json` 即可。

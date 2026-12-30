@@ -3,7 +3,7 @@
 Tapp (Third-party App) 是 Myriad 的扩展应用系统，允许开发者创建自定义小组件、工具和功能扩展。
 当前推荐使用 `@myriad-you/tapp-cli` 创建、校验和打包项目；Manifest 字段与 SDK 能力分别见
 [Manifest 配置](MANIFEST.md)和 [API 参考](API_REFERENCE.md)。CLI 的完整命令契约见
-[Myriad Tapp CLI](https://github.com/Myriad-You/myriad-tapp/blob/main/tools/tapp-cli/README.md)。
+[Myriad Tapp CLI](https://github.com/AnivataAI/myriad-tapp/blob/main/tools/tapp-cli/README.md)。
 
 ## For agents
 
@@ -276,7 +276,7 @@ Tapp.widgets["my-widget"] = {
 4. 二进制贴图等走 `manifest.assets`，**不要**写进 `download` 表；路径须在包根下的 `assets/`。
 5. 大包在索引填写真实 `size`（字节），≥ 1 MiB 时宿主走客户端下载以显示进度。
 
-官方目录仓库：[Myriad-You/tapp-store](https://github.com/Myriad-You/tapp-store)。
+官方目录仓库：[AnivataAI/tapp-store](https://github.com/AnivataAI/tapp-store)。
 
 ---
 

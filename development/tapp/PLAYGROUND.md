@@ -64,7 +64,7 @@ Playground 打包到固定三文件布局：`core.js`、`page/index.js`、`widge
 不要写 `Tapp.widget.register`。交接：导出 `.tapp` → 解压 → `myriad-tapp check`。完整项目
 仍可包含：`manifest.json`、三个层入口、`styles.css`、`i18n`、package assets、
 background / APIs / AI / events / agent / dataExchange 等 Manifest 扩展（见
-[MANIFEST](MANIFEST.md)、[WIDGET](WIDGET.md)、[CLI](https://github.com/Myriad-You/myriad-tapp/blob/main/tools/tapp-cli/README.md)）。
+[MANIFEST](MANIFEST.md)、[WIDGET](WIDGET.md)、[CLI](https://github.com/AnivataAI/myriad-tapp/blob/main/tools/tapp-cli/README.md)）。
 Playground 生成/打包始终落 `core.js` 与 `styles.css`。安装契约本身：没有
 `backgroundRequirements` 时不强制 core；声明**常驻**才必须有 core。
 

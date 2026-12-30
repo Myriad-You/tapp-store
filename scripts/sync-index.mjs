@@ -581,10 +581,10 @@ function buildAlignedEntry(appId, previous = null) {
 
   // default homepage/repository for official packaging layout
   if (!entry.homepage) {
-    entry.homepage = `https://github.com/Myriad-You/tapp-store/tree/main/apps/${appId}`
+    entry.homepage = `https://github.com/AnivataAI/tapp-store/tree/main/apps/${appId}`
   }
   if (!entry.repository) {
-    entry.repository = 'https://github.com/Myriad-You/tapp-store'
+    entry.repository = 'https://github.com/AnivataAI/tapp-store'
   }
 
   const rawCategory = manifest.category

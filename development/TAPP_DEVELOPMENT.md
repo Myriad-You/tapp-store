@@ -27,9 +27,9 @@
 | [`.tapp` 文件格式](../features/TAPP_FILE_FORMAT.md) | ZIP 安装包布局与安装入口 |
 | [权限 fixtures](tapp/fixtures/README.md) | host 路由 / action 权限对照（先改 fixture） |
 
-官方远程目录仓库：[Myriad-You/tapp-store](https://github.com/Myriad-You/tapp-store)（目录与发布说明以 [Tapp 商店](tapp/STORE.md) 为准）。
+官方远程目录仓库：[AnivataAI/tapp-store](https://github.com/AnivataAI/tapp-store)（目录与发布说明以 [Tapp 商店](tapp/STORE.md) 为准）。
 
-新手从 [快速入门](tapp/QUICKSTART.md) 开始；Widget 看 [WIDGET.md](tapp/WIDGET.md)；契约与宿主边界看 [架构](tapp/ARCHITECTURE.md) 和 [运行时契约](tapp/RUNTIME_CONTRACT_DESIGN.md)。CLI 是 npm 包 `@myriad-you/tapp-cli`，见 [tapp-cli README](https://github.com/Myriad-You/myriad-tapp/blob/main/tools/tapp-cli/README.md)。
+新手从 [快速入门](tapp/QUICKSTART.md) 开始；Widget 看 [WIDGET.md](tapp/WIDGET.md)；契约与宿主边界看 [架构](tapp/ARCHITECTURE.md) 和 [运行时契约](tapp/RUNTIME_CONTRACT_DESIGN.md)。CLI 是 npm 包 `@myriad-you/tapp-cli`，见 [tapp-cli README](https://github.com/AnivataAI/myriad-tapp/blob/main/tools/tapp-cli/README.md)。
 
 宿主是 AGPL-3.0。只通过文档化 Bridge 与宿主通信、且不复制宿主源码（Apache-2.0 的契约 / CLI 除外）的 Tapp 是独立作品，许可由作者自选。契约 crate、契约 JSON（`tapp/shared/tapp_sandbox_contract.json`）、`tapp-cli` 与契约导出工具是 Apache-2.0。见仓库根目录 `LICENSE` 中 AGPL 第 7 条附加许可。
 

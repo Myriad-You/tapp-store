@@ -162,7 +162,7 @@ BASE_URL=http://127.0.0.1:1103
 
 | 项 | 值 |
 |----|-----|
-| 仓库 | `Myriad-You/tapp-store` |
+| 仓库 | `AnivataAI/tapp-store` |
 | 分支 | **`main`**（已含 `edge/`） |
 | 项目名称 | `tapp-store-stats` |
 | 根目录 | `edge` |
