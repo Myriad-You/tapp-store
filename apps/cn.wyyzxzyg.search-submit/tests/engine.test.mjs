@@ -306,3 +306,106 @@ test('bootstrap 注册期望的定时任务', async () => {
   assert.equal(task.executionTarget, 'frontend')
   assert.equal(task.schedule.interval, 360 * 60000)
 })
+
+test('自动提交失败不记入去重，下一轮扫描重试成功后才去重', async () => {
+  const { engine, host, Tapp } = await loadEngine({ articles: [article('retry')] })
+  host.storage.set('search-submit.config.v1', config())
+  host.storage.set('search-submit.status.v1', { baselineDone: true })
+  const url = 'https://example.com/journal/articles/retry'
+  const attempts = []
+  Tapp.api = async (_, { urls }) => {
+    attempts.push([...urls])
+    return attempts.length === 1 ? { success: false, message: '429' } : { success: true }
+  }
+  assert.match((await engine.runAutomation('测试')).error, /429/)
+  assert.ok(!host.storage.get('search-submit.seen.v1')?.[url])
+  await engine.runAutomation('测试')
+  assert.ok(host.storage.get('search-submit.seen.v1')[url])
+  await engine.runAutomation('测试')
+  assert.deepEqual(attempts, [[url], [url]])
+})
+
+test('后续批次失败不撤销前批去重进度，也不标记失败批次', async () => {
+  const { engine, host, Tapp } = await loadEngine()
+  const source = 'https://example.com/sitemap.xml'
+  host.storage.set('search-submit.config.v1', config({ auto: {
+    enabled: true, sourcesEnabled: true, sources: [source],
+  } }))
+  host.storage.set('search-submit.status.v1', { baselineDone: true })
+  const urls = Array.from({ length: 10001 }, (_, i) => `https://example.com/${i}`)
+  let feed = urls
+  const attempts = []
+  Tapp.api = async (name, params) => {
+    if (name === 'fetchScanSource') return '<urlset>' + feed.map(url => `<loc>${url}</loc>`).join('') + '</urlset>'
+    attempts.push([...params.urls])
+    if (attempts.length === 2) throw Error('503')
+    return { success: true }
+  }
+  assert.match((await engine.runAutomation('测试')).error, /503/)
+  assert.deepEqual(attempts, [urls.slice(0, 10000), urls.slice(10000)])
+  const seen = host.storage.get('search-submit.seen.v1')
+  assert.ok(seen[urls[9999]]) // 已成功且仍在有界缓存中的 URL
+  assert.ok(!seen[urls[10000]])
+  feed = urls.slice(9999)
+  await engine.runAutomation('测试')
+  assert.deepEqual(attempts[2], [urls[10000]])
+})
+
+test('关闭发现或未选择来源时只冲刷队列；开启后首次扫描仍建基线', async () => {
+  const { engine, host } = await loadEngine({ articles: [article('old')] })
+  const cfg = config()
+  host.storage.set('search-submit.config.v1', { ...cfg, auto: { ...cfg.auto, enabled: false } })
+  host.storage.set('search-submit.queue.v1', ['https://example.com/queued'])
+  await engine.bootstrap()
+  await host.handlers.get(engine.TASK_ID)()
+  assert.deepEqual(host.storage.get('search-submit.queue.v1'), [])
+  assert.deepEqual([...host.apiCalls[0].params.urls], ['https://example.com/queued'])
+  assert.ok(!host.storage.get('search-submit.status.v1').baselineDone)
+  host.storage.set('search-submit.config.v1', { ...cfg, auto: { enabled: true } })
+  await engine.runAutomation('测试')
+  assert.ok(!host.storage.get('search-submit.status.v1').baselineDone)
+  host.storage.set('search-submit.config.v1', cfg)
+  await engine.runAutomation('测试')
+  assert.equal(host.storage.get('search-submit.status.v1').baselineDone, true)
+  assert.equal(host.apiCalls.length, 1)
+})
+
+test('首次扫描仅部分来源成功时推迟基线，恢复后不推送历史链接', async () => {
+  const { engine, host, Tapp } = await loadEngine({ articles: [article('old')] })
+  const source = 'https://example.com/feed'
+  host.storage.set('search-submit.config.v1', config({ auto: {
+    ...config().auto, sourcesEnabled: true, sources: [source],
+  } }))
+  const api = Tapp.api
+  Tapp.api = async () => { throw Error('来源超时') }
+  assert.match((await engine.runAutomation('测试')).error, /来源超时/)
+  assert.ok(!host.storage.get('search-submit.status.v1').baselineDone)
+  Tapp.api = api
+  host.scripts[source] = '<urlset><loc>https://example.com/older</loc></urlset>'
+  await engine.runAutomation('测试')
+  assert.deepEqual(Object.keys(host.storage.get('search-submit.seen.v1')).sort(), [
+    'https://example.com/journal/articles/old', 'https://example.com/older',
+  ])
+  assert.equal(host.storage.get('search-submit.status.v1').baselineDone, true)
+  assert.deepEqual(host.apiCalls.map(call => call.name), ['fetchScanSource'])
+})
+
+test('首次读取手账失败与成功读取空列表不同', async () => {
+  const { engine, host, Tapp } = await loadEngine()
+  host.storage.set('search-submit.config.v1', config())
+  Tapp.phantasiList.list = async () => null
+  assert.ok((await engine.runAutomation('测试')).error)
+  assert.ok(!host.storage.get('search-submit.status.v1').baselineDone)
+  Tapp.phantasiList.list = async () => ({ items: [] })
+  await engine.runAutomation('测试')
+  assert.equal(host.storage.get('search-submit.status.v1').baselineDone, true)
+})
+
+test('IndexNow 指南声明与页面复制兜底指向相同的不带片段的 FAQ', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8'))
+  const guide = manifest.openUrls.find(entry => entry.id === 'indexnow-key')
+  assert.equal(guide.match, 'exact')
+  assert.equal(guide.url, 'https://www.indexnow.org/faq')
+  const html = await readFile(new URL('../page.html', import.meta.url), 'utf8')
+  assert.ok(html.includes(`data-guide-id="indexnow-key" data-guide-url="${guide.url}"`))
+})
