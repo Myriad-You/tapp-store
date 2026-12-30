@@ -16,8 +16,8 @@
   "featured": true,
   "verified": true,
   "license": "MIT",
-  "homepage": "https://github.com/Myriad-You/tapp-store/tree/main/apps/com.myriad.config-generator",
-  "repository": "https://github.com/Myriad-You/tapp-store",
+  "homepage": "https://github.com/AnivataAI/tapp-store/tree/main/apps/com.myriad.config-generator",
+  "repository": "https://github.com/AnivataAI/tapp-store",
   "preview": {
     "version": 1,
     "type": "snapshot",

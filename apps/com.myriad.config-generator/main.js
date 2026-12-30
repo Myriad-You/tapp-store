@@ -2452,10 +2452,10 @@ async function fetchGithubReleases() {
     return extractGithubReleases(await Tapp.api('githubReleases', {}));
   }
   if (typeof fetch === 'function') {
-    var resp = await fetch('https://api.github.com/repos/Myriad-You/Myriad/releases?per_page=20', {
+    var resp = await fetch('https://api.github.com/repos/AnivataAI/Myriad/releases?per_page=20', {
       headers: {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'Myriad-Config-Generator (https://github.com/Myriad-You/tapp-store)'
+        'User-Agent': 'Myriad-Config-Generator (https://github.com/AnivataAI/tapp-store)'
       }
     });
     if (!resp.ok) throw new Error(t('tags.githubHttp', { status: resp.status }));
