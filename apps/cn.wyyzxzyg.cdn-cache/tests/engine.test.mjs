@@ -137,6 +137,45 @@ test('configError 按服务商给出必填项', async () => {
   )
 })
 
+test('safeError masks configured credentials and common credential labels', async () => {
+  const { engine } = await loadEngine()
+  const config = {
+    cfToken: 'plain-token-value',
+    secretKey: 'edge-secret-value',
+    aliAccessKeySecret: 'aliyun-secret-value',
+    awsSecretAccessKey: 'aws-secret-value'
+  }
+  const error = new Error('request failed: plain-token-value edge-secret-value aliyun-secret-value aws-secret-value')
+  const masked = engine.safeError(error, config)
+  assert.doesNotMatch(masked, /plain-token-value|edge-secret-value|aliyun-secret-value|aws-secret-value/)
+  assert.match(engine.mask('AccessKeySecret=hidden-value'), /AccessKeySecret=\[REDACTED\]/)
+  assert.match(engine.mask('SecretId: hidden-id'), /SecretId: \[REDACTED\]/)
+  assert.match(engine.mask('Bearer abc.def'), /Bearer \[REDACTED\]/)
+  const signedUrl = engine.safeError(new Error('request failed https://cdn.aliyuncs.com/?AccessKeyId=aliyun-id&Signature=signed-value&Action=RefreshObjectCaches'))
+  assert.doesNotMatch(signedUrl, /aliyun-id|signed-value/)
+  assert.match(signedUrl, /Action=RefreshObjectCaches/)
+})
+
+test('旧版错误阅读页默认值迁移为真实订阅 URL 模板', async () => {
+  const { engine } = await loadEngine()
+  assert.equal(engine.normalizeAuto({}).articlePathTemplate, '{link}')
+  assert.equal(engine.normalizeAuto({ articlePathTemplate: '/journal/articles/{id}' }).articlePathTemplate, '{link}')
+  assert.equal(engine.normalizeAuto({ articlePathTemplate: '/blog/posts/{slug}/' }).articlePathTemplate, '/blog/posts/{slug}/')
+})
+
+test('purge error messages redact configured credentials before returning to callers', async () => {
+  const { engine, Tapp } = await loadEngine()
+  Tapp.api = async () => { throw new Error('provider echoed cf-token-value') }
+  await assert.rejects(
+    engine.purge({ provider: 'cloudflare', zoneId: 'z', cfToken: 'cf-token-value', siteUrl: 'https://example.com' }, ['https://example.com/a'], false, { dedupe: false }),
+    (error) => {
+      assert.doesNotMatch(error.message, /cf-token-value/)
+      assert.match(error.message, /\[REDACTED\]/)
+      return true
+    }
+  )
+})
+
 test('路径模板与 CloudFront 路径只保留路径与查询串', async () => {
   const { engine } = await loadEngine()
   assert.equal(engine.fillTemplate('{link}', { link: 'https://example.com/a' }), 'https://example.com/a')
@@ -165,7 +204,7 @@ test('首次核对只建立基线，不提交任何刷新', async () => {
   assert.deepEqual(record.record.noteIds, ['1'])
 })
 
-test('新增文章默认映射到站内阅读页并提交当前服务商接口', async () => {
+test('新增 Phantasi 条目默认只刷新同源真实链接，不猜博客 slug', async () => {
   const { engine, host } = await loadEngine({
     notes: [note('1', '2026-01-01T00:00:00Z', 'https://offsite.test/original/1')]
   })
@@ -180,17 +219,32 @@ test('新增文章默认映射到站内阅读页并提交当前服务商接口',
   ]
 
   const result = await engine.evaluate({ log: true })
-  assert.equal(result.count, 2, '新文章 + 首页')
-  // phantasiList.list() 的 link 是原文站外地址，默认模板必须落到站内阅读页，
-  // 否则会被 origin 校验过滤掉、只剩首页（这正是 v1.2.0 的误导行为）。
+  assert.equal(result.count, 1, '默认过滤站外原文，只刷新首页')
+  // Phantasi 条目 ID 不等于博客 slug。插件不构造 /blog/posts/{slug}/ 或旧阅读路径。
   assert.equal(
     JSON.stringify(result.paths.slice().sort()),
-    JSON.stringify(['https://example.com/', 'https://example.com/journal/articles/2'])
+    JSON.stringify(['https://example.com/'])
   )
 
   const purge = host.apiCalls.find((call) => call.name === 'cloudflarePurgeUrls')
   assert.ok(purge, '应当调用 cloudflarePurgeUrls')
-  assert.deepEqual(purge.params.files.sort(), ['https://example.com/', 'https://example.com/journal/articles/2'])
+  assert.deepEqual(purge.params.files, ['https://example.com/'])
+})
+
+test('默认模板使用订阅条目真实同源 URL，外站原文保持过滤', async () => {
+  const { engine, host } = await loadEngine({
+    notes: [note('1', '2026-01-01T00:00:00Z', 'https://example.com/reading/1')]
+  })
+  await engine.saveConfig({ provider: 'cloudflare', zoneId: 'z', cfToken: 't', siteUrl: 'https://example.com' })
+  await engine.saveAuto(engine.normalizeAuto({ enabled: true, siteUrl: 'https://example.com', includeHomepage: false }))
+  await engine.evaluate({})
+  const baselineAt = (await engine.readAll()).record.acceptedAt
+  host.notes = [
+    note('2', new Date(baselineAt + 60000).toISOString(), 'https://example.com/reading/2'),
+    note('1', '2026-01-01T00:00:00Z', 'https://example.com/reading/1')
+  ]
+  const result = await engine.evaluate({})
+  assert.equal(JSON.stringify(result.paths), JSON.stringify(['https://example.com/reading/2']))
 })
 
 test('历史笔记补齐不会触发提交', async () => {
@@ -347,7 +401,7 @@ test('队列写满时新探测到的 URL 仍会被提交，不丢最新内容', 
   // 绝不会因为 writeQueue 从队首截断而静默丢失。
   const queue = await engine.readQueue()
   assert.ok(queue.paths.length <= 2000, '队列不能超过容量')
-  assert.ok(queue.paths.includes('https://example.com/journal/articles/2'), '新 URL 必须还在队列里等下一轮')
+  assert.ok(queue.paths.includes('https://example.com/'), '同源附加 URL 必须还在队列里等下一轮')
 
   // 这批出队的条数 = 服务商单次上限。推导：（2000 条预置 + 2 条新增 = 2002）
   // 超 MAX_QUEUE(2000) 时 writeQueue 从队首丢掉最旧的 2 条，队列剩 2000 条；
@@ -371,7 +425,7 @@ test('队列写满时新探测到的 URL 仍会被提交，不丢最新内容', 
   const all = host.apiCalls
     .filter((call) => call.name === 'cloudflarePurgeUrls')
     .flatMap((call) => call.params.files)
-  assert.ok(all.includes('https://example.com/journal/articles/2'), '新 URL 最终必须被提交')
+  assert.ok(all.includes('https://example.com/'), '同源附加 URL 最终必须被提交')
 })
 
 test('batchLimit 按服务商返回非企业套餐也安全的保守上限', async () => {
@@ -535,7 +589,7 @@ test('EdgeOne 提交带 TC3 签名与规范化 JSON body', async () => {
   const purge = host.apiCalls.find((call) => call.name === 'edgeOnePurgeUrls')
   assert.ok(purge, '应当调用 edgeOnePurgeUrls')
   assert.match(purge.params.authorization, /^TC3-HMAC-SHA256 Credential=AKIDEXAMPLE\//)
-  assert.deepEqual(purge.params.payload.Targets, ['https://example.com/journal/articles/2', 'https://example.com/'])
+  assert.deepEqual(purge.params.payload.Targets, ['https://example.com/notes/2', 'https://example.com/'])
   assert.equal(purge.params.payload.Type, 'purge_url')
 })
 
@@ -692,12 +746,12 @@ test('旧记录里的 itemIds 会被当成已知文章，不重复提交', async
   // 旧值必须仍然算「已知」，否则会把历史文章当成新增重刷一遍。
   await engine.saveRecord({ noteIds: [], itemIds: ['1'], sourceIds: '', acceptedAt: baselineAt })
   host.notes = [
-    note('2', new Date(baselineAt + 60000).toISOString(), 'https://offsite.test/2'),
+    note('2', new Date(baselineAt + 60000).toISOString(), 'https://example.com/custom/2'),
     note('1', '2026-01-01T00:00:00Z', 'https://offsite.test/1')
   ]
   const result = await engine.evaluate({})
-  assert.equal(result.count, 1, '只有 id=1 是已知的，id=2 才算新增')
-  assert.equal(JSON.stringify(result.paths), JSON.stringify(['https://example.com/journal/articles/2']))
+  assert.equal(result.count, 1, '只有 id=1 是已知的，id=2 虽是新增但不会生成博客路径')
+  assert.equal(JSON.stringify(result.paths), JSON.stringify(['https://example.com/custom/2']))
 })
 
 test('启动租约阻止 Page 与 headless 同时执行启动核对', async () => {

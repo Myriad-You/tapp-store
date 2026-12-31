@@ -1,17 +1,33 @@
 {
   "id": "cn.wyyzxzyg.cdn-cache",
   "name": "CDN 缓存刷新",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "minSystemVersion": "0.6.2",
-  "description": "仅管理员可操作的 Cloudflare、EdgeOne、阿里云 CDN 与 AWS CloudFront 缓存刷新工具，支持定期提交与手帐新文章 / 订阅源更新后的自动刷新",
+  "description": "仅管理员可操作的 Cloudflare、EdgeOne、阿里云 CDN 与 AWS CloudFront 缓存刷新工具，支持定期提交与 Phantasi 阅读订阅条目 / 源变更后的自动刷新（不监听博客发布）",
   "locales": {
+    "fr-FR": {
+      "name": "Purge du cache CDN",
+      "description": "Outil réservé aux administrateurs pour purger les caches Cloudflare, EdgeOne, Alibaba Cloud CDN et AWS CloudFront, selon un calendrier ou lors de changements des éléments et sources du flux de lecture Phantasi ; ne surveille pas les publications du blog."
+    },
+    "de-DE": {
+      "name": "CDN-Cache leeren",
+      "description": "Administratorwerkzeug zum Leeren der Caches von Cloudflare, EdgeOne, Alibaba Cloud CDN und AWS CloudFront – zeitgesteuert oder bei Änderungen an Einträgen und Quellen des Phantasi-Lesefeeds; überwacht keine Blog-Veröffentlichungen."
+    },
+    "zh-TW": {
+      "name": "CDN 快取清除",
+      "description": "僅限管理員使用的 Cloudflare、騰訊雲 EdgeOne、阿里雲 CDN 與 AWS CloudFront 快取清除工具，支援排程執行及 Phantasi 閱讀訂閱項目與來源變更後自動清除快取，不監控部落格文章發布。"
+    },
+    "ko-KR": {
+      "name": "CDN 캐시 삭제",
+      "description": "관리자 전용 Cloudflare, 텐센트 클라우드 EdgeOne, 알리바바 클라우드 CDN, AWS CloudFront 캐시 삭제 도구입니다. 정기 실행과 Phantasi 읽기 피드 항목·소스 변경에 따른 자동 삭제를 지원하며, 블로그 게시 여부는 감시하지 않습니다."
+    },
     "en-US": {
       "name": "CDN Cache Purge",
-      "description": "Purge Cloudflare, EdgeOne, Alibaba Cloud CDN, and AWS CloudFront caches, with scheduled purges and automatic purges when Journal articles or feed sources update"
+      "description": "Purge Cloudflare, EdgeOne, Alibaba Cloud CDN, and AWS CloudFront caches on a schedule or when Phantasi reading-feed items/sources change; does not monitor site blog publishing"
     },
     "ja-JP": {
       "name": "CDN キャッシュ更新",
-      "description": "Cloudflare、EdgeOne、Alibaba Cloud CDN、AWS CloudFront のキャッシュを更新。定期実行と、手帳の新着記事・フィード更新時の自動更新に対応"
+      "description": "Cloudflare、EdgeOne、Alibaba Cloud CDN、AWS CloudFront のキャッシュを更新。定期実行と Phantasi 閲覧フィードの項目・ソース変更を監視（サイトブログの公開監視ではありません）"
     }
   },
   "category": "developer",

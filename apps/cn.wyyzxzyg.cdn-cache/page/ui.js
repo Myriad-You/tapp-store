@@ -27,6 +27,8 @@ function createUi(core) {
   }
 
   function text(id, value) {
+    // A raw result supersedes any previously registered translated status.
+    delete statusTexts[id];
     var node = $(id);
     if (node) node.textContent = value == null ? '' : String(value);
   }
@@ -39,6 +41,147 @@ function createUi(core) {
   function checked(id) {
     var node = $(id);
     return node ? node.checked === true : false;
+  }
+
+  /* ---------------------------- 多语言 ---------------------------- */
+
+  var statusTexts = {};
+  var staticFallbacks = new WeakMap();
+
+  function format(template, params) {
+    if (!params) return String(template);
+    return String(template).replace(/\{(\w+)\}/g, function (match, key) {
+      return params[key] != null ? String(params[key]) : match;
+    });
+  }
+
+  /**
+   * 读取宿主注入的 Tapp.i18n，缺失时回退到内联文案。
+   * 这样旧宿主、离线预览和没有 i18n 的测试沙箱都能正常显示。
+   */
+  function t(key, fallback, params) {
+    var value = '';
+    try {
+      if (typeof Tapp !== 'undefined' && Tapp.i18n && typeof Tapp.i18n.t === 'function') {
+        value = Tapp.i18n.t(key, params || {});
+      }
+    } catch (error) {
+      value = '';
+    }
+    if (!value || value === key) value = fallback == null ? key : fallback;
+    return format(value, params);
+  }
+
+  function staticFallback(node, attribute) {
+    var saved = staticFallbacks.get(node);
+    if (!saved) {
+      saved = {};
+      staticFallbacks.set(node, saved);
+    }
+    if (!Object.prototype.hasOwnProperty.call(saved, attribute)) {
+      saved[attribute] = attribute === 'textContent' ? node.textContent : node.getAttribute(attribute) || '';
+    }
+    return saved[attribute];
+  }
+
+  function applyStaticI18n() {
+    var nodes = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < nodes.length; i++) {
+      var key = nodes[i].getAttribute('data-i18n');
+      nodes[i].textContent = t(key, staticFallback(nodes[i], 'textContent'));
+    }
+    var placeholders = document.querySelectorAll('[data-i18n-placeholder]');
+    for (var j = 0; j < placeholders.length; j++) {
+      var pkey = placeholders[j].getAttribute('data-i18n-placeholder');
+      placeholders[j].setAttribute('placeholder', t(pkey, staticFallback(placeholders[j], 'placeholder')));
+    }
+    var labels = document.querySelectorAll('[data-i18n-aria-label]');
+    for (var k = 0; k < labels.length; k++) {
+      var lkey = labels[k].getAttribute('data-i18n-aria-label');
+      labels[k].setAttribute('aria-label', t(lkey, staticFallback(labels[k], 'aria-label')));
+    }
+  }
+
+  /** 记录并渲染会随语言切换的多语言状态文本，便于 relocalize 复原。 */
+  function renderStatus(id, saved) {
+    text(id, t(saved.key, saved.fallback, saved.params) + (saved.reason ? '（' + localizeReason(saved.reason) + '）' : ''));
+    statusTexts[id] = saved;
+  }
+
+  function status(id, key, fallback, params, reason) {
+    renderStatus(id, { key: key, fallback: fallback, params: params, reason: reason });
+  }
+
+  function relocalize() {
+    applyStaticI18n();
+    var ids = Object.keys(statusTexts);
+    for (var i = 0; i < ids.length; i++) {
+      var saved = statusTexts[ids[i]];
+      renderStatus(ids[i], saved);
+    }
+    if (!state.isAdmin) return;
+    renderProvider();
+    renderAutomation(state.schedulerInfo);
+    renderLogs();
+    renderCapability();
+  }
+
+  function bindLocale() {
+    try {
+      if (Tapp.ui && typeof Tapp.ui.onLocaleChange === 'function') {
+        Tapp.ui.onLocaleChange(relocalize);
+      }
+    } catch (error) {
+      console.warn('[CDN Cache] 语言桥接失败', error);
+    }
+  }
+
+  function configErrorText(config) {
+    var code = typeof core.configErrorCode === 'function' ? core.configErrorCode(config) : '';
+    var fallback = core.configError(config);
+    return code ? t('error.' + code, fallback) : fallback;
+  }
+
+  function autoErrorText(auto, config) {
+    var code = typeof core.autoErrorCode === 'function' ? core.autoErrorCode(auto, config) : '';
+    var fallback = core.autoError(auto, config);
+    return code ? t('error.' + code, fallback) : fallback;
+  }
+
+  function providerName(provider) {
+    return t('provider.' + provider, core.providerName(provider));
+  }
+
+  function dateText(timestamp) {
+    var date = new Date(timestamp);
+    try {
+      var locale = typeof Tapp !== 'undefined' && Tapp.i18n && typeof Tapp.i18n.getLocale === 'function' ? Tapp.i18n.getLocale() : undefined;
+      return date.toLocaleString(locale || undefined);
+    } catch (error) {
+      return date.toLocaleString();
+    }
+  }
+
+  /** 核心层返回的中文原因由界面按语言重建，避免把内部代码直接展示给用户。 */
+  function localizeReason(reason) {
+    var text = String(reason || '');
+    if (!text) return '';
+    var parts = text.split(' · ');
+    for (var i = 0; i < parts.length; i++) parts[i] = localizeReasonPart(parts[i].trim());
+    return parts.join(' · ');
+  }
+
+  function localizeReasonPart(part) {
+    if (!part) return part;
+    var articles = /^Phantasi 新订阅条目 \+(\d+)$/.exec(part);
+    if (articles) return t('reason.articles', 'Phantasi 新订阅条目 +{n}', { n: articles[1] });
+    if (part === '订阅源列表已变更') return t('reason.sources', '订阅源列表已变更');
+    if (part === '首次运行（已记录基线，不补刷历史内容）') return t('reason.firstInit', part);
+    if (part === '首次运行（按设置补刷启动前内容）') return t('reason.firstInitBackfill', part);
+    if (part === 'Phantasi 阅读订阅接口不可用') return t('reason.apiUnavailable', part);
+    var probe = /^Phantasi 阅读订阅探测失败：(.*)$/.exec(part);
+    if (probe) return t('reason.probeFailed', 'Phantasi 阅读订阅探测失败：{detail}', { detail: probe[1] });
+    return part;
   }
 
   function localNotify(message, type) {
@@ -64,7 +207,7 @@ function createUi(core) {
     try {
       if (Tapp.ui && typeof Tapp.ui.showNotification === 'function') {
         Tapp.ui.showNotification({
-          title: kind === 'success' ? '成功' : kind === 'error' ? '错误' : kind === 'warning' ? '注意' : '提示',
+          title: t('notify.' + kind, kind === 'success' ? '成功' : kind === 'error' ? '错误' : kind === 'warning' ? '注意' : '提示'),
           message: message,
           type: kind,
           duration: 3200,
@@ -94,7 +237,7 @@ function createUi(core) {
     state.isAdmin = allowed;
     if (!allowed) {
       showAccess(false);
-      await notify('仅站点管理员可以管理 CDN', 'error');
+      await notify(t('msg.adminOnly', '仅站点管理员可以管理 CDN'), 'error');
     }
     return allowed;
   }
@@ -143,8 +286,8 @@ function createUi(core) {
     });
     var resourceField = $('resource-id-field');
     if (resourceField) resourceField.hidden = provider === 'aliyun' || provider === 'aws';
-    text('resource-id-label', provider === 'edgeone' ? 'EdgeOne Zone ID' : 'Zone ID');
-    text('provider-badge', core.providerName(provider));
+    text('resource-id-label', t(provider === 'edgeone' ? 'config.edgeZoneId' : 'config.zoneId', provider === 'edgeone' ? 'EdgeOne Zone ID' : 'Zone ID'));
+    text('provider-badge', providerName(provider));
   }
 
   function parseUrls() {
@@ -197,13 +340,13 @@ function createUi(core) {
     main.className = 'log-main';
     var title = document.createElement('div');
     title.className = 'log-title';
-    title.textContent = item.title || item.reason || '操作';
+    title.textContent = item.title || item.reason || t('label.action', '操作');
     var detail = document.createElement('div');
     detail.className = 'log-detail';
     detail.textContent = core.mask(item.detail || '');
     var meta = document.createElement('time');
     meta.className = 'log-time';
-    meta.textContent = (source ? source + ' · ' : '') + new Date(item.time).toLocaleString();
+    meta.textContent = (source ? source + ' · ' : '') + dateText(item.time);
     main.appendChild(title);
     main.appendChild(detail);
     row.appendChild(dot);
@@ -218,15 +361,15 @@ function createUi(core) {
     box.replaceChildren();
     var rows = [];
     state.autoLogs.forEach(function (item) {
-      rows.push(logRow(item, '自动'));
+      rows.push(logRow(item, t('label.auto', '自动')));
     });
     state.logs.forEach(function (item) {
-      rows.push(logRow(item, '手动'));
+      rows.push(logRow(item, t('label.manual', '手动')));
     });
     if (!rows.length) {
       var empty = document.createElement('div');
       empty.className = 'empty';
-      empty.textContent = '暂无刷新记录';
+      empty.textContent = t('logs.empty', '暂无刷新记录');
       box.appendChild(empty);
       return;
     }
@@ -239,8 +382,8 @@ function createUi(core) {
 
   function relative(timestamp) {
     var value = Number(timestamp) || 0;
-    if (!value) return '尚未运行';
-    return new Date(value).toLocaleString();
+    if (!value) return t('rel.never', '尚未运行');
+    return dateText(value);
   }
 
   function readAutoInputs(existing) {
@@ -293,34 +436,39 @@ function createUi(core) {
   function renderAutomation(schedulerInfo) {
     var auto = state.auto || core.normalizeAuto(null);
     var monitored = [];
-    if (auto.onArticles) monitored.push('手帐新文章');
-    if (auto.onSourceChange) monitored.push('订阅源变更');
-    text('auto-state', auto.enabled ? '已开启' : auto.periodicEnabled ? '仅定期提交' : '已关闭');
-    text('auto-monitor', monitored.length ? monitored.join(' · ') : '未选择监听内容');
+    if (auto.onArticles) monitored.push(t('monitor.articles', 'Phantasi 新订阅条目'));
+    if (auto.onSourceChange) monitored.push(t('monitor.sources', '订阅源变更'));
+    text('auto-state', auto.enabled ? t('auto.stateOn', '已开启') : auto.periodicEnabled ? t('auto.statePeriodic', '仅定期提交') : t('auto.stateOff', '已关闭'));
+    text('auto-monitor', monitored.length ? monitored.join(' · ') : t('auto.monitorNone', '未选择监听内容'));
     text('auto-last-check', relative(auto.lastCheckAt));
     text('auto-last-submit', relative(auto.lastSubmitAt));
-    text('auto-last-reason', auto.lastReason || '—');
+    text('auto-last-reason', auto.lastReason ? localizeReason(auto.lastReason) : '—');
     var lines = [];
-    if (auto.enabled) lines.push('内容变更核对：每 ' + auto.intervalMinutes + ' 分钟');
+    if (auto.enabled) lines.push(t('auto.planCheck', '内容变更核对：每 {n} 分钟', { n: auto.intervalMinutes }));
     if (auto.periodicEnabled) {
-      var scopeLabel = auto.periodicScope === 'all' ? '清理全站缓存' : auto.periodicScope === 'list' ? '刷新固定 URL 列表' : '提交待处理队列';
-      lines.push('定期提交：每 ' + auto.periodicMinutes + ' 分钟 · ' + scopeLabel);
+      var scopeLabel = auto.periodicScope === 'all' ? t('auto.scopeAll', '清理全站缓存') : auto.periodicScope === 'list' ? t('auto.scopeList', '定时刷新固定 URL 列表') : t('auto.scopeQueue', '仅提交上面攒下的队列');
+      lines.push(t('auto.planPeriodic', '定期提交：每 {n} 分钟 · {scope}', { n: auto.periodicMinutes, scope: scopeLabel }));
     }
-    text('auto-plan', lines.length ? lines.join('；') : '未注册任何定时任务');
-    text('auto-queue', state.queue.length ? state.queue.length + ' 个待提交 URL' : '队列为空');
+    text('auto-plan', lines.length ? lines.join('；') : t('auto.planNone', '未注册任何定时任务'));
+    text('auto-queue', state.queue.length ? t('queue.count', '{n} 个待提交 URL', { n: state.queue.length }) : t('queue.empty', '队列为空'));
     if (schedulerInfo && schedulerInfo.reason && schedulerInfo.reason !== 'ok') {
-      text('auto-scheduler', schedulerInfo.reason === 'not-admin' ? '需要管理员登录后才会注册' : schedulerInfo.reason === 'scheduler-unavailable' ? '当前宿主不支持定时任务' : schedulerInfo.reason);
+      text('auto-scheduler', schedulerInfo.reason === 'not-admin' ? t('scheduler.notAdmin', '需要管理员登录后才会注册') : schedulerInfo.reason === 'scheduler-unavailable' ? t('scheduler.unsupported', '当前宿主不支持定时任务') : schedulerInfo.reason);
       return;
     }
-    text('auto-scheduler', lines.length ? '定时任务已注册' : '—');
+    text('auto-scheduler', lines.length ? t('scheduler.registered', '定时任务已注册') : t('scheduler.dash', '—'));
   }
 
   function capabilityNotes() {
     var notes = [];
-    if (!core.schedulerAvailable()) notes.push('当前宿主不支持 Tapp.scheduler');
-    if (!Tapp.phantasiList) notes.push('当前宿主没有 phantasiList 接口，无法监听手帐内容');
-    else if (typeof Tapp.phantasiList.sources !== 'function') notes.push('phantasiList 缺少 sources()，订阅源变更监听不可用');
+    if (!core.schedulerAvailable()) notes.push(t('cap.scheduler', '当前宿主不支持 Tapp.scheduler'));
+    if (!Tapp.phantasiList) notes.push(t('cap.phantasi', '当前宿主没有 phantasiList 接口，无法读取 Phantasi 阅读订阅'));
+    else if (typeof Tapp.phantasiList.sources !== 'function') notes.push(t('cap.sources', 'phantasiList 缺少 sources()，订阅源变更监听不可用'));
     return notes;
+  }
+
+  function renderCapability() {
+    var notes = capabilityNotes();
+    text('auto-capability', notes.length ? notes.join('；') : t('cap.ok', 'Phantasi 阅读订阅与订阅源接口可用'));
   }
 
   async function refreshState(options) {
@@ -344,26 +492,26 @@ function createUi(core) {
   async function runManualPurge(urls, all) {
     if (!(await requireAdmin())) return;
     var config = readInputs();
-    var error = core.configError(config);
+    var error = configErrorText(config);
     if (error) return notify(error, 'warning');
-    if (!all && !urls.length) return notify('请输入至少一个有效的 HTTP(S) URL', 'warning');
-    var label = all ? '全站缓存' : urls.length + ' 个 URL';
+    if (!all && !urls.length) return notify(t('msg.urlsRequired', '请输入至少一个有效的 HTTP(S) URL'), 'warning');
+    var label = all ? t('msg.allCache', '全站缓存') : t('msg.urlCount', '{n} 个 URL', { n: urls.length });
     setBusy(true);
-    text('last-result', '正在提交…');
+    status('last-result', 'msg.submitting', '正在提交…');
     try {
       var result = await core.purge(config, urls, all);
       if (result && result.skipped) {
-        text('last-result', '已跳过重复请求');
-        await notify('相同刷新请求 5 秒内不会重复提交', 'warning');
+        status('last-result', 'msg.dupSkipped', '已跳过重复请求');
+        await notify(t('msg.dupWarn', '相同刷新请求 5 秒内不会重复提交'), 'warning');
         return;
       }
-      text('last-result', '提交成功');
-      await addLog(true, core.providerName(config.provider) + ' · ' + label, all ? '已提交全站缓存清理' : urls.join(' · '));
-      await notify('CDN 缓存刷新任务已提交', 'success');
+      status('last-result', 'msg.purgeSuccess', '提交成功');
+      await addLog(true, providerName(config.provider) + ' · ' + label, all ? t('msg.allPurged', '已提交全站缓存清理') : urls.join(' · '));
+      await notify(t('msg.purged', 'CDN 缓存刷新任务已提交'), 'success');
     } catch (error) {
-      var message = core.safeError(error);
-      text('last-result', '提交失败');
-      await addLog(false, core.providerName(config.provider) + ' · ' + label, message);
+      var message = core.safeError(error, config);
+      status('last-result', 'msg.purgeFailed', '提交失败');
+      await addLog(false, providerName(config.provider) + ' · ' + label, message);
       await notify(message, 'error');
     } finally {
       setBusy(false);
@@ -373,15 +521,15 @@ function createUi(core) {
   async function saveAutomation() {
     if (!(await requireAdmin())) return;
     var config = readInputs();
-    var error = core.configError(config);
+    var error = configErrorText(config);
     if (error) return notify(error, 'warning');
     var next = readAutoInputs(state.auto);
-    var autoIssue = core.autoError(next, config);
+    var autoIssue = autoErrorText(next, config);
     if (autoIssue) return notify(autoIssue, 'warning');
     try {
       await core.saveConfig(config);
       state.auto = await core.saveAuto(next);
-      if ($('auto-status')) $('auto-status').textContent = '已保存';
+      status('auto-status', 'status.saved', '已保存');
       state.schedulerInfo = await core.syncScheduler();
       // 第一次打开自动提交时立刻建立基线：否则用户在面板上点「立即核对」
       // 只会得到「首次运行」，看起来像没生效。
@@ -389,34 +537,33 @@ function createUi(core) {
         await core.evaluate({ log: false });
       }
       await refreshState({ fill: true });
-      await notify('CDN 配置与自动提交设置已保存', 'success');
+      await notify(t('msg.autosaved', 'CDN 配置与自动提交设置已保存'), 'success');
     } catch (error) {
-      if ($('auto-status')) $('auto-status').textContent = '保存失败';
-      await notify('保存自动提交设置失败：' + core.safeError(error), 'error');
+      status('auto-status', 'status.saveFailed', '保存失败');
+      await notify(t('msg.saveAutoFailed', '保存自动提交设置失败：{detail}', { detail: core.safeError(error, config) }), 'error');
     }
   }
 
   async function checkNow() {
     if (!(await requireAdmin())) return;
     setBusy(true);
-    text('auto-check-result', '正在核对…');
+    status('auto-check-result', 'msg.checking', '正在核对…');
     try {
       var result = await core.evaluate({ log: true });
       await refreshState({ fill: false });
-      var message = result && result.checked === false
-        ? '自动提交未开启，本次只读取状态'
-        : result && result.count
-          ? '发现 ' + result.count + ' 个需刷新路径并已入队'
-          : '未发现需要刷新的内容变更';
-      text('auto-check-result', message + (result && result.reason ? '（' + result.reason + '）' : ''));
+      var key = result && result.checked === false ? 'msg.checkDisabled' : result && result.count ? 'msg.found' : 'msg.none';
+      var fallback = result && result.checked === false ? '自动提交未开启，本次只读取状态' : result && result.count ? '发现 {n} 个需刷新路径并已入队' : '未发现需要刷新的内容变更';
+      var params = { n: result && result.count };
+      var message = t(key, fallback, params);
+      status('auto-check-result', key, fallback, params, result && result.reason);
       await notify(message, result && result.count ? 'success' : 'info');
       var notes = [];
-      if (result && result.articlesAvailable === false) notes.push('phantasiList 文章接口不可用');
-      if (result && result.sourcesAvailable === false) notes.push('phantasiList 订阅源接口不可用');
+      if (result && result.articlesAvailable === false) notes.push(t('msg.apiUnavailable', 'phantasiList 阅读订阅接口不可用'));
+      if (result && result.sourcesAvailable === false) notes.push(t('msg.sourcesUnavailable', 'phantasiList 订阅源接口不可用'));
       if (notes.length) await notify(notes.join('；'), 'warning');
     } catch (error) {
-      text('auto-check-result', '核对失败');
-      await notify('核对失败：' + core.safeError(error), 'error');
+      status('auto-check-result', 'msg.checkFailed', '核对失败');
+      await notify(t('msg.checkFailedDetail', '核对失败：{detail}', { detail: core.safeError(error, state.config) }), 'error');
     } finally {
       setBusy(false);
     }
@@ -425,26 +572,28 @@ function createUi(core) {
   async function flushQueue() {
     if (!(await requireAdmin())) return;
     var config = readInputs();
-    var error = core.configError(config);
+    var error = configErrorText(config);
     if (error) return notify(error, 'warning');
-    if (!state.queue.length) return notify('待提交队列为空', 'info');
+    if (!state.queue.length) return notify(t('msg.queueEmpty', '待提交队列为空'), 'info');
     setBusy(true);
-    text('auto-check-result', '正在提交队列…');
+    status('auto-check-result', 'msg.queueSubmitting', '正在提交队列…');
     try {
       var result = await core.flushPending(config);
       await refreshState({ fill: false });
       if (result && result.skipped) {
-        text('auto-check-result', result.reason || '已有提交在执行');
-        await notify(result.reason || '已有自动提交在执行，稍后会自动重试', 'info');
+        if (result.reason) text('auto-check-result', result.reason);
+        else status('auto-check-result', 'msg.queueBusy', '已有提交在执行');
+        await notify(result.reason || t('msg.queueBusyRetry', '已有自动提交在执行，稍后会自动重试'), 'info');
       } else if (result && result.ok) {
-        text('auto-check-result', '已提交 ' + result.count + ' 个 URL');
-        await notify('待提交队列已提交', 'success');
+        status('auto-check-result', 'msg.queueSubmittedCount', '已提交 {n} 个 URL', { n: result.count });
+        await notify(t('msg.queueSubmitted', '待提交队列已提交'), 'success');
       } else {
-        text('auto-check-result', '提交未完成');
-        await notify('待提交队列提交失败：' + ((result && result.detail) || '未知原因'), 'error');
+        status('auto-check-result', 'msg.queueIncomplete', '提交未完成');
+        await notify(t('msg.queueFailed', '待提交队列提交失败：{detail}', { detail: (result && result.detail) || t('msg.unknownReason', '未知原因') }), 'error');
       }
     } catch (error) {
-      await notify('提交队列失败：' + core.safeError(error), 'error');
+      status('auto-check-result', 'msg.queueIncomplete', '提交未完成');
+      await notify(t('msg.queueError', '提交队列失败：{detail}', { detail: core.safeError(error, config) }), 'error');
     } finally {
       setBusy(false);
     }
@@ -453,22 +602,22 @@ function createUi(core) {
   async function purgeAllNow() {
     if (!(await requireAdmin())) return;
     var config = readInputs();
-    var error = core.configError(config);
+    var error = configErrorText(config);
     if (error) return notify(error, 'warning');
-    if (!(await Tapp.ui.confirm('立即清理全站缓存？这会删除该 CDN 上的全部缓存内容。'))) return;
+    if (!(await Tapp.ui.confirm(t('confirm.purgeAll', '立即清理全站缓存？这会删除该 CDN 上的全部缓存内容。')))) return;
     await runManualPurge([config.siteUrl + '/'], true);
   }
 
   async function resetAutomation() {
     if (!(await requireAdmin())) return;
-    if (!(await Tapp.ui.confirm('重置变更基线？下次核对会把当前已有手帐文章与订阅源视为「已知」，之后只提交新增内容。'))) return;
+    if (!(await Tapp.ui.confirm(t('confirm.reset', '重置变更基线？下次核对会把当前已有 Phantasi 订阅条目与订阅源视为「已知」，之后只提交新增条目。')))) return;
     try {
       await core.resetBaseline();
       await refreshState({ fill: false });
-      text('auto-check-result', '基线已重置');
-      await notify('变更基线已重置', 'success');
+      status('auto-check-result', 'msg.baselineReset', '基线已重置');
+      await notify(t('msg.baselineResetToast', '变更基线已重置'), 'success');
     } catch (error) {
-      await notify('重置基线失败：' + core.safeError(error), 'error');
+      await notify(t('msg.baselineResetFailed', '重置基线失败：{detail}', { detail: core.safeError(error, state.config) }), 'error');
     }
   }
 
@@ -523,16 +672,16 @@ function createUi(core) {
       $('save-btn').addEventListener('click', async function () {
         if (!(await requireAdmin())) return;
         var config = readInputs();
-        var error = core.configError(config);
+        var error = configErrorText(config);
         if (error) return notify(error, 'warning');
         try {
           await core.saveConfig(config);
           state.config = config;
-          if ($('save-status')) $('save-status').textContent = '已保存';
-          await notify('CDN 配置已保存', 'success');
+          status('save-status', 'status.saved', '已保存');
+          await notify(t('msg.configSaved', 'CDN 配置已保存'), 'success');
         } catch (error) {
-          if ($('save-status')) $('save-status').textContent = '保存失败';
-          await notify('保存配置失败：' + core.safeError(error), 'error');
+          status('save-status', 'status.saveFailed', '保存失败');
+          await notify(t('msg.saveConfigFailed', '保存配置失败：{detail}', { detail: core.safeError(error, config) }), 'error');
         }
       });
     }
@@ -540,7 +689,7 @@ function createUi(core) {
     if ($('clear-config-btn')) {
       $('clear-config-btn').addEventListener('click', async function () {
         if (!(await requireAdmin())) return;
-        if (!(await Tapp.ui.confirm('确定清除当前保存的 CDN 密钥吗？自动提交会同时暂停。'))) return;
+        if (!(await Tapp.ui.confirm(t('confirm.clearKeys', '确定清除当前保存的 CDN 密钥吗？自动提交会同时暂停。')))) return;
         try {
           var next = core.normalizeConfig({ provider: value('provider') });
           await core.saveConfig(next);
@@ -551,11 +700,11 @@ function createUi(core) {
           fillInputs(next);
           fillAutoInputs(state.auto);
           renderAutomation(state.schedulerInfo);
-          if ($('save-status')) $('save-status').textContent = '密钥已清除';
-          await notify('CDN 密钥已清除，自动提交已暂停', 'success');
+          status('save-status', 'status.keysCleared', '密钥已清除');
+          await notify(t('msg.keysCleared', 'CDN 密钥已清除，自动提交已暂停'), 'success');
         } catch (error) {
-          if ($('save-status')) $('save-status').textContent = '清除失败';
-          await notify('清除密钥失败：' + core.safeError(error), 'error');
+          status('save-status', 'status.clearFailed', '清除失败');
+          await notify(t('msg.clearKeysFailed', '清除密钥失败：{detail}', { detail: core.safeError(error, state.config) }), 'error');
         }
       });
     }
@@ -563,7 +712,7 @@ function createUi(core) {
     if ($('add-home-btn')) {
       $('add-home-btn').addEventListener('click', function () {
         var config = readInputs();
-        if (!config.siteUrl) return notify('请先填写站点地址', 'warning');
+        if (!config.siteUrl) return notify(t('msg.siteRequired', '请先填写站点地址'), 'warning');
         var urls = parseUrls();
         if (urls.indexOf(config.siteUrl + '/') < 0) urls.unshift(config.siteUrl + '/');
         if ($('urls')) $('urls').value = urls.join('\n');
@@ -605,27 +754,32 @@ function createUi(core) {
     if ($('clear-logs-btn')) {
       $('clear-logs-btn').addEventListener('click', async function () {
         if (!(await requireAdmin())) return;
-        if (!(await Tapp.ui.confirm('确定清空全部刷新日志吗？'))) return;
+        if (!(await Tapp.ui.confirm(t('confirm.clearLogs', '确定清空全部刷新日志吗？')))) return;
         state.logs = [];
         state.autoLogs = [];
         await saveLogs();
         await Tapp.storage.set(core.AUTO_KEY, Object.assign({}, await Tapp.storage.get(core.AUTO_KEY), { logs: [] }));
         await refreshState({ fill: false });
-        await notify('日志已清空', 'success');
+        await notify(t('msg.logsCleared', '日志已清空'), 'success');
       });
     }
   }
 
   async function mount() {
+    applyStaticI18n();
+    bindLocale();
     await bindTheme();
     state.isAdmin = await currentAdmin();
     showAccess(state.isAdmin);
     if (!state.isAdmin) return;
+    status('save-status', 'config.scopeNote', '仅当前用户可用');
+    status('last-result', 'purge.waiting', '等待操作');
+    status('auto-check-result', 'auto.checkResultInit', '等待操作');
     await refreshState({ fill: true });
     bind();
     var notes = capabilityNotes();
     if (notes.length) text('auto-capability', notes.join('；'));
-    else text('auto-capability', 'phantasiList 文章与订阅源接口可用');
+    else text('auto-capability', t('cap.ok', 'Phantasi 阅读订阅与订阅源接口可用'));
     // 定时任务状态要主动读一次，否则面板只会显示兜底文案
     try {
       state.schedulerInfo = await core.syncScheduler();
