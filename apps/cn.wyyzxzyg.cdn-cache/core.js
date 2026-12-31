@@ -5,7 +5,7 @@
  * 不依赖可见 DOM 的内容：
  *   · 配置归一化与校验（含商户凭证字段）
  *   · 四家 CDN 的签名与提交（Cloudflare / EdgeOne TC3 / 阿里云 RPC / CloudFront SigV4）
- *   · 「手帐内容源出现新文章 / 源本身变更」变更探测与自动提交
+ *   · Phantasi 阅读订阅条目 / 订阅源变化探测与自动提交（不是站点博客发布监听）
  *   · 定时任务注册（Tapp.scheduler）与后台常驻循环
  *
  * Page 层（page/index.js）require 本文件拿到同一套配置与提交逻辑，页面不存在时
@@ -65,19 +65,14 @@ var engine = (function () {
   var SWEEP_TASK_ID = 'cdn-cache-periodic-purge';
 
   /**
-   * 站内文章阅读页模板。宿主把内容源文章渲染在 `/journal/articles/{id}`
-   * （见 Myriad UPGRADE_NOTES「阅读器：用户地址是 /journal/articles/{id}」），
-   * 而 `phantasiList.list()` 返回的 `link` 是原文站外地址——站外地址不在本站
-   * 缓存里，提交给 CDN 只会被服务商拒绝或白白浪费配额，因此默认刷新站内阅读页。
+   * Phantasi 返回的是订阅文章，不是站点发布的博客文章。
+   * 当前 Tapp API 没有博客 slug；默认仅采用返回的真实 URL，再由同源检查决定是否刷新。
    */
-  var DEFAULT_ARTICLE_PATH = '/journal/articles/{id}';
-  // 旧版本用 {link}（站外原文地址）做默认模板，迁移时按这个值识别并改写。
-  var LEGACY_LINK_TEMPLATE = '{link}';
-
+  var DEFAULT_ARTICLE_PATH = '{link}';
   var DEFAULT_AUTO = {
     enabled: false,
     intervalMinutes: 5,
-    // 内容源文章（手帐文章）变更后刷新：这是宿主目前唯一可读的内容接口。
+    // Phantasi 订阅条目变化后刷新；不代表站点博客发布监听。
     onArticles: true,
     // 订阅源本身增删/改名时刷新站点首页与固定附加地址。
     onSourceChange: true,
@@ -123,12 +118,44 @@ var engine = (function () {
     return Math.min(max, Math.max(min, Math.round(number)));
   }
 
-  function mask(text) {
-    return String(text || '').replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]').replace(/(?:AKID|AKIA|ASIA|LTAI)[A-Za-z0-9]+/g, '[REDACTED]');
+  function mask(text, secrets) {
+    var output = String(text || '')
+      .replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]')
+      .replace(/(?:AKID|AKIA|ASIA|LTAI)[A-Za-z0-9]+/g, '[REDACTED]')
+      // Cloudflare、EdgeOne、阿里云与 AWS secret 值没有统一前缀；同时遮蔽
+      // 常见凭证字段名后的明文值，避免服务商错误回显时写入日志。
+      .replace(/((?:access[ _-]?key(?:[ _-]?secret)?|secret(?:[ _-]?access[ _-]?key|[ _-]?key)?|api[ _-]?token|token|secretid)\s*[:=]\s*["']?)[^\s,;"'}]+/gi, '$1[REDACTED]');
+    var values = Array.isArray(secrets) ? secrets : [];
+    for (var i = 0; i < values.length; i++) {
+      var secret = clean(values[i]);
+      if (secret.length < 4) continue;
+      output = output.split(secret).join('[REDACTED]');
+    }
+    return output;
   }
 
-  function safeError(error) {
-    return mask(error && error.message ? error.message : String(error || '请求失败'));
+  function safeError(error, config) {
+    var secrets = [];
+    if (isObject(config)) {
+      ['cfToken', 'secretId', 'secretKey', 'aliAccessKeyId', 'aliAccessKeySecret', 'awsAccessKeyId', 'awsSecretAccessKey'].forEach(function (key) {
+        if (config[key]) secrets.push(config[key]);
+      });
+    }
+    var message = error && error.message ? error.message : String(error || '请求失败');
+    // 一些 HTTP 错误会把完整 request URL 放进 message；阿里云 RPC 签名查询
+    // 参数含 AccessKeyId 和 Signature，必须在写入任何日志前一起移除。
+    message = message.replace(/https?:\/\/[^\s"'<>]+/gi, function (urlText) {
+      try {
+        var url = new URL(urlText);
+        ['AccessKeyId', 'Signature', 'SecurityToken'].forEach(function (key) {
+          if (url.searchParams.has(key)) url.searchParams.set(key, '[REDACTED]');
+        });
+        return url.href;
+      } catch (ignored) {
+        return urlText;
+      }
+    });
+    return mask(message, secrets);
   }
 
   function uid() {
@@ -203,25 +230,45 @@ var engine = (function () {
     };
   }
 
-  function configError(config) {
+  /**
+   * 校验错误用稳定代码表示，界面层据此映射到当前语言；
+   * configError() 仍返回原来的中文文案，保持既有调用与测试契约不变。
+   */
+  var CONFIG_ERROR_MESSAGES = {
+    'site.https': '站点地址必须是 HTTPS URL',
+    'site.url': '站点地址不是有效的 URL',
+    'zone': '请填写 Zone ID',
+    'cftoken': '请填写 Cloudflare API Token',
+    'edgeone': '请填写 EdgeOne Zone ID、SecretId 和 SecretKey',
+    'aliyun': '请填写阿里云 AccessKey ID 和 AccessKey Secret',
+    'aws': '请填写 CloudFront Distribution ID、Access Key ID 和 Secret Access Key',
+    'awsdist': 'CloudFront Distribution ID 格式无效',
+  };
+
+  function configErrorCode(config) {
     var c = normalizeConfig(config);
-    if (!c.siteUrl || !/^https:\/\//i.test(c.siteUrl)) return '站点地址必须是 HTTPS URL';
+    if (!c.siteUrl || !/^https:\/\//i.test(c.siteUrl)) return 'site.https';
     var parsed = null;
     try {
       parsed = new URL(c.siteUrl);
     } catch (error) {
       parsed = null;
     }
-    if (!parsed || parsed.origin === 'null' || !parsed.hostname) return '站点地址不是有效的 URL';
-    if (c.provider === 'cloudflare' && !c.zoneId) return '请填写 Zone ID';
-    if (c.provider === 'cloudflare' && !c.cfToken) return '请填写 Cloudflare API Token';
-    if (c.provider === 'edgeone' && (!c.zoneId || !c.secretId || !c.secretKey)) return '请填写 EdgeOne Zone ID、SecretId 和 SecretKey';
-    if (c.provider === 'aliyun' && (!c.aliAccessKeyId || !c.aliAccessKeySecret)) return '请填写阿里云 AccessKey ID 和 AccessKey Secret';
+    if (!parsed || parsed.origin === 'null' || !parsed.hostname) return 'site.url';
+    if (c.provider === 'cloudflare' && !c.zoneId) return 'zone';
+    if (c.provider === 'cloudflare' && !c.cfToken) return 'cftoken';
+    if (c.provider === 'edgeone' && (!c.zoneId || !c.secretId || !c.secretKey)) return 'edgeone';
+    if (c.provider === 'aliyun' && (!c.aliAccessKeyId || !c.aliAccessKeySecret)) return 'aliyun';
     if (c.provider === 'aws' && (!c.awsDistributionId || !c.awsAccessKeyId || !c.awsSecretAccessKey)) {
-      return '请填写 CloudFront Distribution ID、Access Key ID 和 Secret Access Key';
+      return 'aws';
     }
-    if (c.provider === 'aws' && !/^[A-Z0-9]+$/.test(c.awsDistributionId)) return 'CloudFront Distribution ID 格式无效';
+    if (c.provider === 'aws' && !/^[A-Z0-9]+$/.test(c.awsDistributionId)) return 'awsdist';
     return '';
+  }
+
+  function configError(config) {
+    var code = configErrorCode(config);
+    return code ? CONFIG_ERROR_MESSAGES[code] : '';
   }
 
   function wildcardToUrl(pattern, siteUrl) {
@@ -246,13 +293,15 @@ var engine = (function () {
     var allowed = ['queue', 'all', 'list'];
     // 旧字段名迁移：onNotes / onSourceItems 合并为 onArticles；
     // notePathTemplate / itemPathTemplate 合并为 articlePathTemplate。
-    // 旧默认值 {link} 指向站外原文，会破坏站内 origin 校验，因此自动改写为新默认。
+    // 自定义模板保留；旧版错误默认值 /journal/articles/{id} 在同源站点上会被当作用户明确模板，
+    // 这里仅针对确切的旧默认值迁移为 {link}，不迁移其他自定义路径。
     var legacyOn = value.onNotes !== false || value.onSourceItems !== false;
     var articleTemplate = clean(value.articlePathTemplate);
     if (!articleTemplate) {
       var legacyTemplate = clean(value.notePathTemplate) || clean(value.itemPathTemplate);
-      articleTemplate = legacyTemplate && legacyTemplate !== LEGACY_LINK_TEMPLATE ? legacyTemplate : DEFAULT_ARTICLE_PATH;
+      articleTemplate = legacyTemplate === '/journal/articles/{id}' ? DEFAULT_ARTICLE_PATH : legacyTemplate || DEFAULT_ARTICLE_PATH;
     }
+    if (articleTemplate === '/journal/articles/{id}') articleTemplate = DEFAULT_ARTICLE_PATH;
     return {
       enabled: value.enabled === true,
       intervalMinutes: clamp(value.intervalMinutes == null ? DEFAULT_AUTO.intervalMinutes : value.intervalMinutes, 1, 1440),
@@ -275,11 +324,18 @@ var engine = (function () {
     };
   }
 
-  function autoError(auto, config) {
+  function autoErrorCode(auto, config) {
     if (!auto.enabled && !auto.periodicEnabled) return '';
     var c = normalizeConfig(config);
-    if (!c.siteUrl) return '自动提交需要先填写站点地址';
-    return configError(c);
+    if (!c.siteUrl) return 'autosite';
+    return configErrorCode(c);
+  }
+
+  function autoError(auto, config) {
+    var code = autoErrorCode(auto, config);
+    if (!code) return '';
+    if (code === 'autosite') return '自动提交需要先填写站点地址';
+    return CONFIG_ERROR_MESSAGES[code] || '';
   }
 
   function isAdmin() {
@@ -825,6 +881,8 @@ var engine = (function () {
     if (options.dedupe === false) {
       return buildRequest(normalized, urls, all).then(function (payload) {
         return { skipped: false, label: label, provider: normalized.provider, payload: payload };
+      }).catch(function (requestError) {
+        throw new Error(safeError(requestError, normalized));
       });
     }
     return checkDedupe(dedupeKey(normalized, urls, all)).then(function (fresh) {
@@ -833,6 +891,8 @@ var engine = (function () {
       }
       return buildRequest(normalized, urls, all).then(function (payload) {
         return { skipped: false, label: label, provider: normalized.provider, payload: payload };
+      }).catch(function (requestError) {
+        throw new Error(safeError(requestError, normalized));
       });
     });
   }
@@ -850,8 +910,8 @@ var engine = (function () {
   }
 
   /**
-   * 把 `phantasiList.list()` 的条目归一化。
-   * `link` 是原文站外地址，`id` 用来生成站内阅读页地址（/journal/articles/{id}）。
+   * 把 `phantasiList.list()` 的订阅条目归一化。
+   * id 仅用于增量去重；不能推断站点博客 slug 或博客页面。
    */
   function articleEntry(raw) {
     if (!isObject(raw)) return null;
@@ -871,7 +931,7 @@ var engine = (function () {
   }
 
   /**
-   * 读取手帐内容源与文章。
+   * 读取 Phantasi 阅读订阅条目与源元数据。
    *
    * 重要：`phantasiList.list()` 返回的是**订阅源里的文章**，`link` 是原文站外地址；
    * 它并不是「本站自己发布的笔记」，宿主目前也没有提供列出站内笔记的只读 Tapp API
@@ -890,7 +950,7 @@ var engine = (function () {
         return { available: true, articles: raw.map(articleEntry).filter(Boolean) };
       })
       .catch(function (error) {
-        return { available: false, articles: [], error: safeError(error) };
+        return { available: false, articles: [], error: safeError(error, cache.config) };
       });
     var sources = typeof api.sources === 'function'
       ? Promise.resolve(api.sources())
@@ -899,7 +959,7 @@ var engine = (function () {
             return { available: true, sources: list.filter(isObject) };
           })
           .catch(function (error) {
-            return { available: false, sources: [], error: safeError(error) };
+            return { available: false, sources: [], error: safeError(error, cache.config) };
           })
       : Promise.resolve({ available: false, sources: [] });
     return Promise.all([articles, sources]).then(function (values) {
@@ -1012,7 +1072,7 @@ var engine = (function () {
             });
           })
           .catch(function (error) {
-            return { ok: false, reason: label, detail: safeError(error), count: urls.length };
+            return { ok: false, reason: label, detail: safeError(error, config), count: urls.length };
           });
       })
       .then(function (result) {
@@ -1045,7 +1105,7 @@ var engine = (function () {
         runtime.running = false;
         runtime.pending = false;
         // 落盘失败不能只是静默重抛：留一条日志，界面才能看到队列为什么没动。
-        var detail = safeError(error);
+        var detail = safeError(error, cache.config);
         return addAutoLog({
           ok: false,
           reason: '自动提交',
@@ -1070,7 +1130,7 @@ var engine = (function () {
         return { ok: true, reason: reason, detail: '已提交全站缓存清理', count: 1 };
       })
       .catch(function (error) {
-        return { ok: false, reason: reason, detail: safeError(error), count: 1 };
+        return { ok: false, reason: reason, detail: safeError(error, config), count: 1 };
       })
       .then(function (result) {
         return addAutoLog(result).then(function () {
@@ -1108,7 +1168,7 @@ var engine = (function () {
         return { ok: true, reason: reason, detail: detail, count: batch.length };
       })
       .catch(function (error) {
-        return { ok: false, reason: reason, detail: safeError(error), count: batch.length };
+        return { ok: false, reason: reason, detail: safeError(error, config), count: batch.length };
       })
       .then(function (result) {
         return addAutoLog(result).then(prime).then(function () {
@@ -1131,7 +1191,7 @@ var engine = (function () {
         var config = normalizeConfig(snapshot.config);
         cache.config = config;
         var record = snapshot.record;
-        // v1.2.0 把「笔记」与「RSS 条目」两条链路合并成一条「手帐文章」链路，
+        // v1.2.0 把多种 Phantasi 阅读订阅条目合并成统一的条目链路，
         // noteIds / itemIds 两个键现在都保存文章 ID；取并集是为了让升级前的
         // 旧记录仍被认作「已知」，不会把已见文章重复当成新增。
         var noteIds = Array.isArray(record.noteIds) ? record.noteIds : [];
@@ -1263,16 +1323,16 @@ var engine = (function () {
           jobs.push(readPhantasi().then(function (data) {
             if (!data.available) articlesAvailable = false;
             if (!data.sourcesAvailable) sourcesAvailable = false;
-            if (!data.available) return '手帐文章接口不可用';
+            if (!data.available) return 'Phantasi 阅读订阅接口不可用';
             var reasons = [];
-            // 1) 新文章：把新增文章映射到站内阅读页
+            // 1) 新订阅条目：使用返回的真实 URL / 显式模板；不从 id 猜博客 slug。
             if (auto.onArticles) {
               var fresh = initializing
                 ? (auto.purgeOnStart ? data.articles.slice(0, clamp(auto.maxUrls, 1, 500)) : [])
                 : freshEntries(data.articles, knownArticleIds, acceptedAt).slice(0, clamp(auto.maxUrls, 1, 500));
               if (fresh.length) {
                 paths = paths.concat(resolveTargets(auto, fresh, auto.articlePathTemplate, config.siteUrl));
-                reasons.push('手帐新文章 +' + fresh.length);
+                reasons.push('Phantasi 新订阅条目 +' + fresh.length);
               }
             }
             // 每轮都回写快照，否则下一轮会把同一批文章再提交一遍。
@@ -1295,7 +1355,7 @@ var engine = (function () {
             return reasons.join(' · ');
           }).catch(function (error) {
             articlesAvailable = false;
-            return '手帐内容探测失败：' + safeError(error);
+            return 'Phantasi 阅读订阅探测失败：' + safeError(error, config);
           }));
         }
 
@@ -1521,8 +1581,10 @@ var engine = (function () {
     providerName: providerName,
     normalizeConfig: normalizeConfig,
     configError: configError,
+    configErrorCode: configErrorCode,
     normalizeAuto: normalizeAuto,
     autoError: autoError,
+    autoErrorCode: autoErrorCode,
     mask: mask,
     safeError: safeError,
     toTime: toTime,

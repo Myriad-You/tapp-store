@@ -2,11 +2,11 @@
   <section class="public-card" aria-labelledby="public-title">
     <div class="public-icon" aria-hidden="true">✓</div>
     <p class="eyebrow">SITE CACHE</p>
-    <h1 id="public-title">站点缓存由管理员维护</h1>
-    <p class="public-lead">CDN 配置和缓存刷新属于站点运维操作，仅管理员可以访问。</p>
-    <div class="public-status"><span></span>CDN 管理已受保护</div>
-    <div class="public-providers" aria-label="支持的 CDN 服务商"><span>Cloudflare</span><span>EdgeOne</span><span>阿里云 CDN</span><span>AWS CloudFront</span></div>
-    <p class="public-note">你无需进行任何设置。如遇到页面内容未及时更新，请联系站点管理员。</p>
+    <h1 id="public-title" data-i18n="public.title">站点缓存由管理员维护</h1>
+    <p class="public-lead" data-i18n="public.lead">CDN 配置和缓存刷新属于站点运维操作，仅管理员可以访问。</p>
+    <div class="public-status"><span></span><em data-i18n="public.status">CDN 管理已受保护</em></div>
+    <div class="public-providers" data-i18n-aria-label="public.providersLabel" aria-label="支持的 CDN 服务商"><span data-i18n="provider.cloudflare">Cloudflare</span><span data-i18n="provider.edgeone">腾讯云 EdgeOne</span><span data-i18n="provider.aliyun">阿里云 CDN</span><span data-i18n="provider.aws">AWS CloudFront</span></div>
+    <p class="public-note" data-i18n="public.note">你无需进行任何设置。如遇到页面内容未及时更新，请联系站点管理员。</p>
   </section>
 </main>
 
@@ -14,97 +14,97 @@
   <header class="hero">
     <div>
       <p class="eyebrow">CACHE CONTROL</p>
-      <h1>CDN 缓存刷新</h1>
-      <p class="subtitle">支持 Cloudflare、腾讯云 EdgeOne、阿里云 CDN 与 AWS CloudFront。优先精确刷新 URL，谨慎清理全站。</p>
+      <h1 data-i18n="admin.title">CDN 缓存刷新</h1>
+      <p class="subtitle" data-i18n="admin.subtitle">支持 Cloudflare、腾讯云 EdgeOne、阿里云 CDN 与 AWS CloudFront。优先精确刷新 URL，谨慎清理全站。</p>
     </div>
     <div class="provider-badge" id="provider-badge">未配置</div>
   </header>
 
   <section class="grid">
     <article class="panel">
-      <div class="panel-head"><div><span class="step">01</span><h2>服务商配置</h2></div><span id="save-status" class="muted">仅当前用户可用</span></div>
+      <div class="panel-head"><div><span class="step">01</span><h2 data-i18n="config.heading">服务商配置</h2></div><span id="save-status" class="muted">仅当前用户可用</span></div>
       <div class="fields">
-        <label><span>CDN 服务商</span><select id="provider"><option value="cloudflare">Cloudflare</option><option value="edgeone">腾讯云 EdgeOne</option><option value="aliyun">阿里云 CDN</option><option value="aws">AWS CloudFront</option></select></label>
-        <label id="resource-id-field"><span id="resource-id-label">Zone ID</span><input id="zone-id" autocomplete="off" placeholder="Zone ID"></label>
+        <label><span data-i18n="config.providerLabel">CDN 服务商</span><select id="provider"><option value="cloudflare" data-i18n="provider.cloudflare">Cloudflare</option><option value="edgeone" data-i18n="provider.edgeone">腾讯云 EdgeOne</option><option value="aliyun" data-i18n="provider.aliyun">阿里云 CDN</option><option value="aws" data-i18n="provider.aws">AWS CloudFront</option></select></label>
+        <label id="resource-id-field"><span id="resource-id-label" data-i18n="config.zoneId">Zone ID</span><input id="zone-id" autocomplete="off" placeholder="Zone ID"></label>
         <div id="cloudflare-fields">
-          <label><span>Cloudflare API Token</span><input id="cf-token" type="password" autocomplete="new-password" placeholder="仅授予 Zone.Cache Purge"></label>
+          <label><span data-i18n="config.cfToken">Cloudflare API Token</span><input id="cf-token" type="password" autocomplete="new-password" data-i18n-placeholder="config.cfTokenPlaceholder" placeholder="仅授予 Zone.Cache Purge"></label>
         </div>
-        <div id="edgeone-fields" hidden><label><span>腾讯云 SecretId</span><input id="secret-id" autocomplete="off" placeholder="AKID..."></label><label><span>腾讯云 SecretKey</span><input id="secret-key" type="password" autocomplete="new-password"></label><label><span>清除方式</span><select id="edge-method"><option value="invalidate">标记过期（推荐）</option><option value="delete">直接删除</option></select></label></div>
-        <div id="aliyun-fields" hidden><label><span>阿里云 AccessKey ID</span><input id="ali-access-key-id" autocomplete="off" placeholder="LTAI..."></label><label><span>阿里云 AccessKey Secret</span><input id="ali-access-key-secret" type="password" autocomplete="new-password"></label></div><div id="aws-fields" hidden><label><span>CloudFront Distribution ID</span><input id="aws-distribution-id" autocomplete="off" placeholder="E1234567890ABC"></label><label><span>AWS Access Key ID</span><input id="aws-access-key-id" autocomplete="off" placeholder="AKIA..."></label><label><span>AWS Secret Access Key</span><input id="aws-secret-access-key" type="password" autocomplete="new-password"></label></div><label><span>站点地址</span><input id="site-url" type="url" placeholder="https://example.com"></label>
+        <div id="edgeone-fields" hidden><label><span data-i18n="config.secretId">腾讯云 SecretId</span><input id="secret-id" autocomplete="off" placeholder="AKID..."></label><label><span data-i18n="config.secretKey">腾讯云 SecretKey</span><input id="secret-key" type="password" autocomplete="new-password"></label><label><span data-i18n="config.edgeMethod">清除方式</span><select id="edge-method"><option value="invalidate" data-i18n="config.edgeInvalidate">标记过期（推荐）</option><option value="delete" data-i18n="config.edgeDelete">直接删除</option></select></label></div>
+        <div id="aliyun-fields" hidden><label><span data-i18n="config.aliKeyId">阿里云 AccessKey ID</span><input id="ali-access-key-id" autocomplete="off" placeholder="LTAI..."></label><label><span data-i18n="config.aliKeySecret">阿里云 AccessKey Secret</span><input id="ali-access-key-secret" type="password" autocomplete="new-password"></label></div><div id="aws-fields" hidden><label><span data-i18n="config.distId">CloudFront Distribution ID</span><input id="aws-distribution-id" autocomplete="off" placeholder="E1234567890ABC"></label><label><span data-i18n="config.awsKeyId">AWS Access Key ID</span><input id="aws-access-key-id" autocomplete="off" placeholder="AKIA..."></label><label><span data-i18n="config.awsSecret">AWS Secret Access Key</span><input id="aws-secret-access-key" type="password" autocomplete="new-password"></label></div><label><span data-i18n="config.siteUrl">站点地址</span><input id="site-url" type="url" placeholder="https://example.com"></label>
       </div>
-      <div class="actions"><button id="save-btn" class="button primary" type="button">保存配置</button><button id="clear-config-btn" class="button ghost danger" type="button">清除密钥</button></div>
-      <p class="security-note">密钥保存在当前登录用户的 Tapp 私有存储中，不写入安装包、商店索引或刷新日志。</p>
+      <div class="actions"><button id="save-btn" class="button primary" type="button" data-i18n="config.save">保存配置</button><button id="clear-config-btn" class="button ghost danger" type="button" data-i18n="config.clear">清除密钥</button></div>
+      <p class="security-note" data-i18n="config.securityNote">密钥保存在当前登录用户的 Tapp 私有存储中，不写入安装包、商店索引或刷新日志。</p>
     </article>
 
     <article class="panel">
-      <div class="panel-head"><div><span class="step">02</span><h2>刷新缓存</h2></div><span id="last-result" class="muted">等待操作</span></div>
-      <label><span>需要刷新的完整 URL（每行一个）</span><textarea id="urls" rows="10" placeholder="https://example.com/&#10;https://example.com/assets/app.css"></textarea></label>
-      <div class="quick-row"><button class="chip" id="add-home-btn" type="button">添加首页</button><button class="chip" id="dedupe-btn" type="button">去重</button><button class="chip" id="clear-urls-btn" type="button">清空输入</button></div>
-      <div class="actions purge-actions"><button id="purge-urls-btn" class="button primary" type="button">刷新这些 URL</button><button id="purge-all-btn" class="button danger-solid" type="button">清理全站缓存</button></div>
+      <div class="panel-head"><div><span class="step">02</span><h2 data-i18n="purge.heading">刷新缓存</h2></div><span id="last-result" class="muted">等待操作</span></div>
+      <label><span data-i18n="purge.urlsLabel">需要刷新的完整 URL（每行一个）</span><textarea id="urls" rows="10" placeholder="https://example.com/&#10;https://example.com/assets/app.css"></textarea></label>
+      <div class="quick-row"><button class="chip" id="add-home-btn" type="button" data-i18n="purge.addHome">添加首页</button><button class="chip" id="dedupe-btn" type="button" data-i18n="purge.dedupe">去重</button><button class="chip" id="clear-urls-btn" type="button" data-i18n="purge.clearInput">清空输入</button></div>
+      <div class="actions purge-actions"><button id="purge-urls-btn" class="button primary" type="button" data-i18n="purge.run">刷新这些 URL</button><button id="purge-all-btn" class="button danger-solid" type="button" data-i18n="purge.all">清理全站缓存</button></div>
     </article>
   </section>
 
   <section class="panel auto-panel">
-    <div class="panel-head"><div><span class="step">03</span><h2>定期提交与自动刷新</h2></div><span id="auto-status" class="muted">仅当前用户可用</span></div>
+    <div class="panel-head"><div><span class="step">03</span><h2 data-i18n="auto.heading">定期提交与自动刷新</h2></div><span id="auto-status" class="muted" data-i18n="config.scopeNote">仅当前用户可用</span></div>
 
     <div class="auto-status">
-      <div class="status-card"><span class="status-label">自动提交</span><span class="status-value" id="auto-state">未开启</span></div>
-      <div class="status-card"><span class="status-label">最近核对</span><span class="status-value" id="auto-last-check">尚未运行</span></div>
-      <div class="status-card"><span class="status-label">最近提交</span><span class="status-value" id="auto-last-submit">尚未运行</span></div>
-      <div class="status-card"><span class="status-label">监听内容</span><span class="status-value" id="auto-monitor">未选择监听内容</span></div>
-      <div class="status-card"><span class="status-label">待提交队列</span><span class="status-value" id="auto-queue">队列为空</span></div>
-      <div class="status-card"><span class="status-label">定时任务</span><span class="status-value" id="auto-scheduler">—</span></div>
+      <div class="status-card"><span class="status-label" data-i18n="auto.cardEnabled">自动提交</span><span class="status-value" id="auto-state">未开启</span></div>
+      <div class="status-card"><span class="status-label" data-i18n="auto.cardLastCheck">最近核对</span><span class="status-value" id="auto-last-check">尚未运行</span></div>
+      <div class="status-card"><span class="status-label" data-i18n="auto.cardLastSubmit">最近提交</span><span class="status-value" id="auto-last-submit">尚未运行</span></div>
+      <div class="status-card"><span class="status-label" data-i18n="auto.cardMonitor">监听内容</span><span class="status-value" id="auto-monitor">未选择监听内容</span></div>
+      <div class="status-card"><span class="status-label" data-i18n="auto.cardQueue">待提交队列</span><span class="status-value" id="auto-queue">队列为空</span></div>
+      <div class="status-card"><span class="status-label" data-i18n="auto.cardScheduler">定时任务</span><span class="status-value" id="auto-scheduler">—</span></div>
     </div>
 
     <div class="auto-section">
-      <h3>内容变更自动提交</h3>
-      <p class="hint">后台常驻核对「手帐」（Phantasi）订阅源的新文章与源本身的变化，只把「新增」内容对应的站内地址加入队列，再按当前 CDN 服务商提交。凭证与设置只留在当前登录用户，前台关闭后仍由 headless core 继续执行。</p>
+      <h3 data-i18n="auto.sectionArticles">内容变更自动提交</h3>
+      <p class="hint" data-i18n="auto.articlesHint">核对 Phantasi 阅读订阅中的新条目与订阅源变化，并按当前 CDN 服务商刷新符合本站域名的 URL。此功能不监听站长发布博客；Tapp 暂无博客文章列表或发布事件接口。任务仍需至少一个在线 Myriad 标签页接收。</p>
       <div class="toggle-grid">
-        <label class="toggle-row"><input type="checkbox" id="auto-enabled"> 开启内容变更自动提交</label>
-        <label><span>核对间隔（分钟）</span><input id="auto-interval" type="number" min="1" max="1440" step="1" value="5"></label>
+        <label class="toggle-row"><input type="checkbox" id="auto-enabled"> <span data-i18n="auto.enable">开启内容变更自动提交</span></label>
+        <label><span data-i18n="auto.interval">核对间隔（分钟）</span><input id="auto-interval" type="number" min="1" max="1440" step="1" value="5"></label>
       </div>
       <div class="toggle-grid">
-        <label class="toggle-row"><input type="checkbox" id="auto-articles"> 手帐订阅源出现新文章时刷新</label>
-        <label class="toggle-row"><input type="checkbox" id="auto-source-change"> 订阅源本身变更时刷新</label>
-        <label class="toggle-row"><input type="checkbox" id="auto-homepage"> 同时刷新站点首页</label>
+        <label class="toggle-row"><input type="checkbox" id="auto-articles"> <span data-i18n="auto.onArticles">Phantasi 阅读订阅出现新条目时刷新本站 URL</span></label>
+        <label class="toggle-row"><input type="checkbox" id="auto-source-change"> <span data-i18n="auto.onSourceChange">订阅源本身变更时刷新</span></label>
+        <label class="toggle-row"><input type="checkbox" id="auto-homepage"> <span data-i18n="auto.homepage">同时刷新站点首页</span></label>
       </div>
-      <label><span>文章路径模板</span><input id="auto-article-template" autocomplete="off" value="/journal/articles/{id}" placeholder="/journal/articles/{id}"></label>
-      <p class="hint">默认指向站内阅读页 <code>/journal/articles/{id}</code>——订阅源文章在宿主里的正文地址就是它，可用占位符 <code>{id}</code>、<code>{link}</code>、<code>{title}</code>、<code>{date}</code>、<code>{source}</code>。原文 <code>{link}</code> 是站外地址，通常不属于本站缓存，会被自动过滤。</p>
+      <label><span data-i18n="auto.templateLabel">订阅条目 URL 模板</span><input id="auto-article-template" autocomplete="off" value="{link}" placeholder="{link}"></label>
+      <p class="hint" data-i18n="auto.templateHint">默认使用 API 返回的真实 URL；只有与站点 HTTPS 地址同源的 URL 才会提交，站外原文会过滤。可用 {id}、{link}、{title}、{date}、{source}。不要用条目 ID 猜博客 slug；如需刷新本站自定义页面，请填写你确认存在的路径模板。</p>
       <div class="pair">
-        <label><span>单次最多提交 URL 数</span><input id="auto-max-urls" type="number" min="1" max="500" step="1" value="80"></label>
+        <label><span data-i18n="auto.maxUrls">单次最多提交 URL 数</span><input id="auto-max-urls" type="number" min="1" max="500" step="1" value="80"></label>
         <div class="fields">
-          <p class="hint" id="auto-capability">正在检测可用的内容接口…</p>
-          <label class="toggle-row"><input type="checkbox" id="auto-purge-on-start"> 首次运行时补刷已存在的手帐文章</label>
+          <p class="hint" id="auto-capability" data-i18n="auto.capability">正在检测可用的内容接口…</p>
+          <label class="toggle-row"><input type="checkbox" id="auto-purge-on-start"> <span data-i18n="auto.purgeOnStart">首次运行时补刷已存在的订阅条目</span></label>
         </div>
       </div>
-      <label><span>始终一起刷新的地址（每行一个，可写 / 开头的路径）</span><textarea id="auto-wildcard" rows="3" placeholder="/&#10;/index.json"></textarea></label>
+      <label><span data-i18n="auto.wildcard">始终一起刷新的地址（每行一个，可写 / 开头的路径）</span><textarea id="auto-wildcard" rows="3" placeholder="/&#10;/index.json"></textarea></label>
     </div>
 
     <div class="auto-section">
-      <h3>定期提交缓存刷新</h3>
-      <p class="hint">无需内容变更也会提交：可定时清理全站缓存、定时刷新固定 URL 列表，或仅把上面攒下的队列提交掉。</p>
+      <h3 data-i18n="auto.sectionPeriodic">定期提交缓存刷新</h3>
+      <p class="hint" data-i18n="auto.periodicHint">无需内容变更也会提交：可定时清理全站缓存、定时刷新固定 URL 列表，或仅把上面攒下的队列提交掉。</p>
       <div class="toggle-grid">
-        <label class="toggle-row"><input type="checkbox" id="periodic-enabled"> 开启定期提交</label>
-        <label><span>提交间隔（分钟）</span><input id="periodic-interval" type="number" min="1" max="10080" step="1" value="60"></label>
+        <label class="toggle-row"><input type="checkbox" id="periodic-enabled"> <span data-i18n="auto.periodicEnable">开启定期提交</span></label>
+        <label><span data-i18n="auto.periodicInterval">提交间隔（分钟）</span><input id="periodic-interval" type="number" min="1" max="10080" step="1" value="60"></label>
       </div>
-      <label><span>提交内容</span><select id="periodic-scope"><option value="queue">仅提交上面攒下的队列</option><option value="all">清理全站缓存</option><option value="list">定时刷新固定 URL 列表</option></select></label>
-      <label id="periodic-urls-field" hidden><span>固定 URL 列表（每行一个）</span><textarea id="periodic-urls" rows="3" placeholder="/&#10;/index.json"></textarea></label>
+      <label><span data-i18n="auto.scopeLabel">提交内容</span><select id="periodic-scope"><option value="queue" data-i18n="auto.scopeQueue">仅提交上面攒下的队列</option><option value="all" data-i18n="auto.scopeAll">清理全站缓存</option><option value="list" data-i18n="auto.scopeList">定时刷新固定 URL 列表</option></select></label>
+      <label id="periodic-urls-field" hidden><span data-i18n="auto.periodicUrlsLabel">固定 URL 列表（每行一个）</span><textarea id="periodic-urls" rows="3" placeholder="/&#10;/index.json"></textarea></label>
       <p class="hint" id="auto-plan">未注册任何定时任务</p>
-      <p class="hint">最近一次自动提交原因：<span id="auto-last-reason">—</span></p>
+      <p class="hint"><span data-i18n="auto.lastReasonPrefix">最近一次自动提交原因：</span><span id="auto-last-reason">—</span></p>
     </div>
 
     <div class="actions auto-actions">
-      <button id="auto-save-btn" class="button primary" type="button">保存自动提交设置</button>
-      <button id="auto-check-btn" class="button ghost" type="button">立即核对一次</button>
-      <button id="auto-flush-btn" class="button ghost" type="button">立即提交队列</button>
-      <button id="auto-all-btn" class="button danger-solid" type="button">立即清理全站</button>
-      <button id="auto-reset-btn" class="button ghost" type="button">重置变更基线</button>
+      <button id="auto-save-btn" class="button primary" type="button" data-i18n="auto.saveBtn">保存自动提交设置</button>
+      <button id="auto-check-btn" class="button ghost" type="button" data-i18n="auto.checkBtn">立即核对一次</button>
+      <button id="auto-flush-btn" class="button ghost" type="button" data-i18n="auto.flushBtn">立即提交队列</button>
+      <button id="auto-all-btn" class="button danger-solid" type="button" data-i18n="auto.allBtn">立即清理全站</button>
+      <button id="auto-reset-btn" class="button ghost" type="button" data-i18n="auto.resetBtn">重置变更基线</button>
     </div>
     <p class="hint" id="auto-check-result">等待操作</p>
   </section>
 
   <section class="panel logs-panel">
-    <div class="panel-head"><div><span class="step">04</span><h2>刷新日志</h2></div><button id="clear-logs-btn" class="button ghost" type="button">清空日志</button></div>
+    <div class="panel-head"><div><span class="step">04</span><h2 data-i18n="logs.heading">刷新日志</h2></div><button id="clear-logs-btn" class="button ghost" type="button" data-i18n="logs.clear">清空日志</button></div>
     <div id="logs" class="logs" aria-live="polite"></div>
   </section>
 </main>
