@@ -20,7 +20,9 @@
 - 查询 Java 玩家名称或 UUID，展示公开资料，并提供 Skin、Cape 原图入口
 - 查询 Bedrock Gamertag 或 XUID，并在 GeyserMC 已缓存时展示转换 Skin；网易玩家 UID 显示明确的暂不支持状态
 - 玩家最近查询最多 8 条，并对成功结果使用 5 分钟内存缓存
-- 支持深色模式与移动端
+- 跟随 Myriad 的浅色/深色主题，并采用壁纸主色作为交互强调色
+- 跟随 Myriad 界面语言显示简体中文、繁體中文、English、日本語、한국어、Deutsch、Français（回退链沿用宿主 `Tapp.i18n`）
+- Wiki 搜索按当前界面语言选择对应站点（中文/英文/日文/韩文/德文/法文）
 
 ## 玩家查询的数据来源与限制
 
@@ -28,7 +30,7 @@
 - Bedrock：GeyserMC Global API 的 `/v2/xbox/xuid/{gamertag}` 与 `/v2/xbox/gamertag/{xuid}`。支持 Gamertag、十进制 XUID，以及可还原 XUID 的 Floodgate UUID（`00000000-0000-0000-xxxx-xxxxxxxxxxxx`）。普通 UUID（如 `da9c273c-8e43-464d-b1d0-4b44828f0b64`）不是 XUID，页面会说明区别并提供 Java 查询入口。额外查询 `/v2/skin/{xuid}`，仅在 GeyserMC 已缓存该玩家的转换 Skin 时展示贴图，不保证覆盖所有玩家，也不提供 Cape。这不是官方 Xbox 资料接口。
 - 网易：未确认符合免登录、免密钥且可在 TApp 中访问的可靠玩家资料接口，因此 UID 输入只显示暂不支持，不返回虚构资料。
 - 所有 JSON 请求经 Manifest 声明的 `Tapp.api` 发出，使用 `network:fetch`，并带可识别的 `User-Agent`。
-- 远程图片：Myriad 目前没有允许 TApp 页面加载外部图片的权限，页面 CSP 会拦截 `textures.minecraft.net` 与 `api.geysermc.org` 的贴图。因此 Java 的 Skin、Cape 提供浏览器原图入口，Bedrock 提供复制贴图链接；头像裁剪与 3D 模型暂不显示。平台提供远程图片能力后再恢复。
+- 远程图片：Myriad 支持通过 `media:remote` 和 `remoteMedia` 声明远程媒体来源，安装者逐个批准后，页面 CSP 才会放行对应域名。本应用不申请该权限，不依赖页面内加载远程贴图：Java Skin、Cape 可在浏览器打开原图，Bedrock 可复制缓存贴图链接。
 - Bedrock Skin 来自 GeyserMC 对转换玩家的缓存，只有该玩家近期通过 Geyser 服务器登录过才会有数据，查询结果为空是正常情况。
 - 未加载外部脚本，也没有自建后端。最近记录只存储在 TApp 本地存储；缓存 5 分钟后过期。
 
@@ -46,6 +48,24 @@
 服务器状态由 mcsrvstat.us v3 提供。Java 与基岩版版本列表通过无重定向的小型 JSON 接口分别获取，并提供私有缓存与内置目录兜底。Wiki 内容来自社区维护的中文 Minecraft Wiki。本插件与 Mojang Studios、Microsoft、Minecraft Wiki 及查询 API 服务方均无隶属关系。
 
 ## 更新日志
+
+### v1.3.0（2026-12-31）
+
+本版本合并原计划的 v1.2.1 改动，并新增多语言与主题适配。
+
+- 首页小组件通过公开的 `render(container, props)` 入口绑定卡片；隐藏时停止轮播与设置轮询，恢复时刷新配置。旧宿主保留模板启动方式。
+- 增加多语言支持：页面、小组件与提示文案通过 `Tapp.i18n` 输出，提供 `zh-CN`、`zh-TW`、`en-US`、`ja-JP`、`ko-KR`、`de-DE`、`fr-FR` 七套词表，随宿主界面语言切换；Manifest `locales` 同步提供七种语言的名称与简介。
+- Wiki 搜索与条目跳转按当前界面语言选择站点：中文使用 `zh.minecraft.wiki`，其余使用 `minecraft.wiki` 及 `ja/ko/de/fr.minecraft.wiki`；未支持的语言回退英文 Wiki，随机条目也会给出对应语言的示例词。
+- 补齐玩家查询的“输入玩家信息开始查询”空态提示多语言，避免切换到日文等界面后仍显示中文。
+- 补齐版本详情面板（游戏版本、版本号、发布日期、发布距今、通道/平台）与通道回退文案的多语言，并放宽版本选择控件宽度，避免英文 “Java Edition” 被截断。
+- 界面改为默认浅色、`body.dark` 时切换深色，跟随宿主主题；面板与弹层显式声明前景色，避免亮色宿主下出现深底深字。
+- 主要按钮、选中态与焦点环改用壁纸主色 `--tapp-primary`，Minecraft 品牌绿只保留在图标、Logo 与在线状态等语义位置。
+- 小组件改由宿主 `body` 主题类驱动，不再另行写入 `html.dark`，并对齐宿主字号缩放。
+- 修复共享服务器配置读取失败时可能回写旧配置或清空小组件的问题；读取失败会保留上一次配置。
+- 修复切换 Java/基岩版时丢失联网版本请求、Wiki 与版本详情旧响应覆盖新结果的问题。
+- 补全页面销毁清理（定时器、主题订阅、进行中的请求），玩家页在销毁后不再继续注册观察器与事件。
+- 服务器地址校验改为端口 1–65535 且逐段校验域名标签；最近查询人数改为有限非负整数并转义输出。
+- 更新远程媒体权限说明；玩家查询和应用权限不变。
 
 ### v1.2.0（2026-10-10）
 
